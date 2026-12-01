@@ -1,4 +1,3 @@
-"""The evaluation itself is tested: every reference builds, a correct part passes, near-misses fail."""
 from pathlib import Path
 
 import pytest
@@ -40,13 +39,11 @@ REF = [PLATE, ["hole_grid", {"x": 10, "y": 10, "nx": 2, "ny": 2, "pitch_x": 80, 
 
 
 @pytest.mark.parametrize("ops, failure", [
-    # the exact mistake qwen2.5:7b made in the first run: right count, wrong layout, d=6 instead of M6
     ([PLATE, ["hole_circle", {"count": 4, "radius": 5, "cx": 25, "cy": 30, "diameter": 6}]], "holes"),
     ([PLATE, ["hole_grid", {"x": 10, "y": 10, "nx": 2, "ny": 2, "pitch_x": 80, "pitch_y": 40, "diameter": 6}]],
      "holes"),
     ([PLATE, ["hole_grid", {"x": 15, "y": 10, "nx": 2, "ny": 2, "pitch_x": 70, "pitch_y": 40, "thread": "M6"}]],
      "holes"),
-    # one hole 3 mm off: within 1 % symmetric difference, so only the axis-position check catches it
     ([PLATE, ["hole_grid", {"x": 10, "y": 10, "nx": 2, "ny": 1, "pitch_x": 80, "thread": "M6"}],
       ["hole", {"x": 10, "y": 50, "thread": "M6"}], ["hole", {"x": 93, "y": 50, "thread": "M6"}]], "holes"),
     ([PLATE], "volume"),

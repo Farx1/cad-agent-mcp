@@ -1,4 +1,3 @@
-"""Agent loop with a scripted fake LLM and the in-memory MCP server: no GPU, runs in CI."""
 import anyio
 import pytest
 from ollama import ChatResponse, Message, ResponseError
@@ -73,9 +72,9 @@ def test_unknown_tool_is_rejected_not_executed():
 
 
 def test_prose_answer_without_tool_call_gets_one_reminder():
-    res = run(scripted(reply(), reply(BOX), reply()))  # 1st answer: text only
+    res = run(scripted(reply(), reply(BOX), reply()))
     assert res.stop_reason == "done" and [c["name"] for c in res.calls] == ["box"]
-    res = run(scripted(reply(), reply()))  # still text after the reminder: accepted, nothing built
+    res = run(scripted(reply(), reply()))
     assert res.stop_reason == "done" and res.calls == []
 
 

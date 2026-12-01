@@ -1,13 +1,3 @@
-"""Typed CAD operations.
-
-Each operation = one Pydantic model (validates the LLM's arguments) + one pure
-function `fn(bodies, params) -> bodies`. `bodies` maps a body name to a
-cq.Workplane. No LLM-generated code is ever executed: the model can only pick
-an operation and fill its validated parameters.
-
-Conventions (also given to the LLM): millimetres; a box is placed by its
-minimum corner (x, y, z); holes are drilled from the top face, along -Z.
-"""
 import math
 from typing import Annotated, Literal
 
@@ -25,7 +15,7 @@ EDGE_SELECTORS = {"vertical": "|Z", "top": ">Z", "bottom": "<Z", "all": None}
 
 
 class ToolError(Exception):
-    """Error whose message is sent back to the LLM so it can correct itself."""
+    pass
 
 
 class Params(BaseModel):
@@ -45,7 +35,7 @@ class Box(Params):
 class Cylinder(Params):
     diameter: Dim
     height: Dim
-    x: Pos = 0  # centre of the base circle
+    x: Pos = 0
     y: Pos = 0
     z: Pos = 0
     body: BodyName = "main"
@@ -53,14 +43,13 @@ class Cylinder(Params):
 
 class HoleSize(Params):
     diameter: Dim | None = None
-    thread: str | None = None  # e.g. "M6" -> ISO 273 clearance diameter
-    depth: Dim | None = None  # None = through hole
+    thread: str | None = None
+    depth: Dim | None = None
     body: BodyName = "main"
 
     @field_validator("diameter", mode="before")
     @classmethod
     def _thread_in_diameter(cls, v):
-        # Most frequent qwen2.5:7b mistake: diameter="M6". Say exactly how to fix it.
         if isinstance(v, str) and v.strip().upper().startswith("M"):
             raise ValueError(f"diameter is a number in mm; for a screw clearance hole pass thread={v.strip()!r} "
                              "and no diameter")
@@ -71,7 +60,7 @@ class HoleSize(Params):
         if (self.diameter is None) == (self.thread is None):
             raise ValueError("give exactly one of diameter or thread")
         if self.thread is not None:
-            clearance_diameter(self.thread)  # raises on unknown thread
+            clearance_diameter(self.thread)
         return self
 
     @property
@@ -84,14 +73,12 @@ class Hole(HoleSize):
     y: Pos
 
 
-# Two pattern tools rather than one `hole_pattern(kind=...)`: a single tool with two modes made
-# qwen2.5:7b fail 3 calls in a row (missing `kind`, mixed fields) in the first agent run.
 class HoleGrid(HoleSize):
-    x: Pos  # first hole
+    x: Pos
     y: Pos
     nx: Annotated[int, Field(ge=1, le=20)]
     ny: Annotated[int, Field(ge=1, le=20)]
-    pitch_x: Annotated[float, Field(ge=0, le=2000)] = 0  # unused when nx == 1
+    pitch_x: Annotated[float, Field(ge=0, le=2000)] = 0
     pitch_y: Annotated[float, Field(ge=0, le=2000)] = 0
 
     @model_validator(mode="after")
@@ -108,7 +95,7 @@ class HoleGrid(HoleSize):
 
 class HoleCircle(HoleSize):
     count: Annotated[int, Field(ge=2, le=36)]
-    radius: Dim  # radius of the bolt circle, not of the holes
+    radius: Dim
     cx: Pos = 0
     cy: Pos = 0
     start_angle_deg: Annotated[float, Field(ge=-360, le=360)] = 0
@@ -135,7 +122,7 @@ class Chamfer(Params):
 class Boolean(Params):
     op: Literal["union", "difference"]
     target: BodyName = "main"
-    tool: BodyName  # consumed: removed after the operation
+    tool: BodyName
 
 
 def _new_body(bodies, name, wp):
@@ -161,9 +148,6 @@ def cylinder(bodies, p: Cylinder):
 
 
 def _drill(bodies, p: HoleSize, pts):
-    # shortcut: drills from the top of the bounding box along -Z only; side holes need a direction parameter.
-    # shortcut: footprint check uses the bounding box, so a hole biting the edge of a disc or an L is accepted;
-    # compare the removed volume with the expected cylinder volume if that matters for the evaluation.
     wp = _get(bodies, p.body)
     bb = wp.val().BoundingBox()
     r = p.d / 2
@@ -227,7 +211,6 @@ def boolean(bodies, p: Boolean):
     return {**rest, p.target: result}
 
 
-# op name -> (params model, function). The only operations the agent can run.
 OPS = {
     "box": (Box, box),
     "cylinder": (Cylinder, cylinder),

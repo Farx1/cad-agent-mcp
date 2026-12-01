@@ -154,7 +154,21 @@ the part. On 20 test parts the volume difference with CadQuery stays below 1e-3
 runs. Near-duplicate tasks share a `family` in `eval/tasks.yaml` (for example the
 multi-turn `h02` starts with the exact prompt of `e02`). A run never retrieves an
 entry of its own family, so the memory ablation measures transfer between
-different parts, not recall of the answer.
+different parts, not recall of the answer. Retrieval returns at most one example per
+task, because the seeds of one task produce duplicate entries.
+
+**Sampling.** The temperature is 0.5, so that seeds give independent samples.
+Each (task, seed) pair gets its own sampling seed, derived from a hash. With one seed
+for every task, all tasks share one random stream and their failures correlate. In the
+second evaluation, seed 1 gave 2/30 successes against 12/30 for seeds 0 and 2. The
+context window is 16384 tokens, because 3 turns of 15 steps plus 2 memory examples
+overflow 8192. A model call that hangs fails after 180 s instead of blocking the run.
+A crashed run is retried on resume, and the statistics use the last attempt of each run.
+
+**API and server behaviour.** The API runs one agent run at a time (one GPU), so extra
+requests wait instead of starting more MCP servers and CAD kernels. A failed run returns
+a 502 without a stack trace. Only server-generated file names are served, with known
+extensions. The `new_part` tool never overwrites a saved part silently.
 
 ## Quick start
 
@@ -176,6 +190,10 @@ python -m eval.report                                  # results/REPORT.md
 The server runs with `python -m cadmcp.server` (stdio) or `--http` (streamable HTTP on
 `127.0.0.1:8000/mcp`).
 
+**API without Docker:** `uvicorn api.app:app --port 8080`.
+**Environment check:** `python scripts/check_env.py [model ...]` prints one line per check (OK, FAIL or WARN) and exits with code 1 if a required check fails.
+**Resume a part:** `new_part` with `resume=true` reopens a saved part with that name.
+
 **Docker:** `docker compose up --build`, then
 `curl -X POST localhost:8080/design -H "Content-Type: application/json" -d '{"prompts": ["A 40 mm cube with a 10 mm through hole"]}'`.
 Ollama stays on the host for GPU access.
@@ -188,7 +206,10 @@ Ollama stays on the host for GPU access.
 - Prompts give explicit coordinates conventions (min corner at origin, length along X). Rotated but otherwise correct parts fail the shape check.
 - 30 tasks and 3 seeds measure trends, not small differences: a 1-point gap (retry ablation) is noise. See the standard deviations.
 - GPU inference is not bit-exact: replaying one run with the same seed can give a different answer. The statistics are over runs, not replays.
-- `sampled_distance` in `geomcheck` is brute force, O(n x triangles). A BVH is the next step.
+- `sampled_distance` in `geomcheck` is brute force, O(n x triangles) per direction. It is correct up to about 1e5 triangles. A bounding volume hierarchy (BVH) or a kd-tree over triangle centroids is the next step.
+- `is_watertight` in `geomcheck` welds vertices with `llround(v / eps)`. Two vertices on each side of a cell border do not merge, so a false negative is possible. The check does not verify edge orientation. The upgrade is to probe the 27 neighbour cells and to check that each edge is used once per direction.
+- The hole footprint check can be tightened by comparing the removed volume with the expected cylinder volume.
+- `Memory.search` scans every entry linearly. It is correct for a few hundred entries. A vector index replaces it beyond that.
 
 ## What I would do next
 

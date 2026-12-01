@@ -1,4 +1,3 @@
-"""JSON Lines traces: one span per LLM call and per tool call."""
 import json
 import time
 from pathlib import Path

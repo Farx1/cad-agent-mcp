@@ -1,7 +1,3 @@
-"""HTTP API: POST /design -> part, independent verification and trace.
-
-Run: uvicorn api.app:app --port 8080
-"""
 import re
 from pathlib import Path
 
@@ -19,7 +15,6 @@ except ImportError:
 
 OUT_DIR = ROOT / "out"
 app = FastAPI(title="cad-agent-mcp", description="Text-to-CAD agent over a typed MCP tool server.")
-# One GPU: one agent run at a time. Extra requests wait instead of piling MCP servers and CAD kernels.
 LIMITER = anyio.CapacityLimiter(1)
 
 
@@ -41,7 +36,7 @@ async def design(req: DesignRequest):
     try:
         async with LIMITER:
             res = await run_task(req.prompts, RunConfig(model=req.model, seed=req.seed))
-    except Exception as e:  # model missing, Ollama down, MCP server failure: a clean 502, no stack trace
+    except Exception as e:
         raise HTTPException(502, f"agent run failed: {type(e).__name__}") from None
     verification = None
     if geomcheck and "stl" in res.files and res.state:
@@ -58,7 +53,6 @@ async def design(req: DesignRequest):
 
 @app.get("/files/{name}")
 def files(name: str):
-    # Only server-generated names are served: no path separators, known extensions.
     if not re.fullmatch(r"[a-z0-9_-]{1,60}\.(step|stl|png)", name) or not (OUT_DIR / name).is_file():
         raise HTTPException(404, "not found")
     return FileResponse(OUT_DIR / name)

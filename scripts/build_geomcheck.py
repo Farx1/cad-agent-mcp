@@ -1,16 +1,10 @@
-"""Build geomcheck, run ctest, copy the compiled module into geomcheck/ (so `import geomcheck` works from the repo root).
-
-Run: .venv\\Scripts\\python scripts\\build_geomcheck.py
-"""
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pybind11
-
-sys.path.insert(0, str(Path(__file__).parent))
-from check_env import msvc_env  # noqa: E402
+from check_env import msvc_env
 
 PKG = Path(__file__).resolve().parent.parent / "geomcheck"
 BUILD = PKG / "build"
@@ -24,7 +18,7 @@ def main() -> int:
     steps = [
         ["cmake", "-S", str(PKG), "-B", str(BUILD), "-DCMAKE_BUILD_TYPE=Release",
          f"-Dpybind11_DIR={pybind11.get_cmake_dir()}", f"-DPython_EXECUTABLE={sys.executable}"],
-        ["cmake", "--build", str(BUILD), "--config", "Release"],  # --config/-C: needed by multi-config generators
+        ["cmake", "--build", str(BUILD), "--config", "Release"],
         ["ctest", "--test-dir", str(BUILD), "-C", "Release", "--output-on-failure"],
     ]
     for cmd in steps:
@@ -35,8 +29,8 @@ def main() -> int:
     if not mods:
         print("no compiled _geomcheck module found")
         return 1
-    mod = max(mods, key=lambda p: p.stat().st_mtime)  # newest: a stale Debug build may sit beside Release
-    shutil.copy2(mod, PKG / mod.name)
+    newest_module = max(mods, key=lambda p: p.stat().st_mtime)
+    shutil.copy2(newest_module, PKG / newest_module.name)
     return 0
 
 

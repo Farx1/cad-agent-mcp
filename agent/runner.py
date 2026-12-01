@@ -1,14 +1,3 @@
-"""Agent loop: local LLM (Ollama) <-> CAD MCP server.
-
-The LLM only sees the typed CAD tools. The runner itself opens the part,
-exports the result and enforces the reliability rules:
-  - max_steps LLM calls per user turn,
-  - a timeout on every tool call,
-  - at most `retries` consecutive failed tool calls (errors are fed back to the LLM),
-  - stop when the same failing call is repeated (loop).
-
-Run: python -m agent.runner "plate 100x60x5 mm with 4 M6 holes 10 mm from the edges"
-"""
 import argparse
 import json
 import sys
@@ -45,13 +34,13 @@ When the part matches the request, answer with one short sentence and no tool ca
 class RunConfig:
     model: str = "qwen2.5:7b"
     seed: int = 0
-    temperature: float = 0.5  # > 0 so that seeds give independent samples
+    temperature: float = 0.5
     max_steps: int = 15
     tool_timeout_s: float = 60
-    retries: int = 2  # 0 = stop at the first failed tool call (ablation)
+    retries: int = 2
     memory: Memory | None = None
-    memory_exclude: frozenset[str] = frozenset()  # task ids never retrieved (the task itself and its near-duplicates)
-    num_ctx: int = 16384  # 3 turns x 15 steps + 2 memory examples overflow 8192
+    memory_exclude: frozenset[str] = frozenset()
+    num_ctx: int = 16384
 
 
 @dataclass
@@ -59,12 +48,13 @@ class RunResult:
     run_id: str
     stop_reason: str
     state: dict | None
-    calls: list[dict] = field(default_factory=list)  # successful CAD calls, undo applied
+    calls: list[dict] = field(default_factory=list)
     files: dict = field(default_factory=dict)
     spans: list[dict] = field(default_factory=list)
 
 
-_OLLAMA = ollama.Client(timeout=180)  # a hung model call fails instead of blocking the run forever
+OLLAMA_TIMEOUT_SECONDS = 180
+_OLLAMA = ollama.Client(timeout=OLLAMA_TIMEOUT_SECONDS)
 
 
 def ollama_chat(**kwargs):
@@ -80,7 +70,7 @@ async def _call(client, name, args, timeout_s):
     with anyio.fail_after(timeout_s):
         res = await client.call_tool(name, args)
     text = res.content[0].text if res.content else ""
-    if res.is_error:  # rejected by the MCP layer itself (e.g. wrong argument type): plain text, not our JSON
+    if res.is_error:
         return {"ok": False, "error": text or f"{name} failed"}
     return json.loads(text)
 
@@ -115,14 +105,10 @@ async def run_task(prompts: list[str], cfg: RunConfig, trace_dir: Path | None = 
                 tracer.step += 1
                 t0 = time.perf_counter()
                 try:
-                    # The Ollama client is synchronous: run it in a worker thread so the event loop (MCP client,
-                    # FastAPI) stays responsive.
                     resp = await anyio.to_thread.run_sync(lambda: chat(
                         model=cfg.model, messages=messages, tools=tools,
                         options={"seed": cfg.seed, "temperature": cfg.temperature, "num_ctx": cfg.num_ctx}))
                 except ollama.ResponseError as e:
-                    # Ollama could not parse the model's tool call (e.g. ministral-3 writing `hole(d=10)` as text):
-                    # a model error, fed back like a tool error instead of killing the run.
                     tracer.span("llm", cfg.model, (time.perf_counter() - t0) * 1000, ok=False, error=str(e)[:300])
                     messages.append({"role": "user", "content": f"Your last tool call could not be parsed ({e.error}). "
                                      "Call the tools with JSON arguments, one tool at a time."})
@@ -138,7 +124,6 @@ async def run_task(prompts: list[str], cfg: RunConfig, trace_dir: Path | None = 
                 if not resp.message.tool_calls:
                     if acted or nudged:
                         break
-                    # Answered in prose without touching the part: remind once, then accept the answer.
                     nudged = True
                     messages.append({"role": "user", "content": "You have not called any tool for this request. "
                                      "Build or modify the part with the tools now."})
@@ -187,7 +172,7 @@ async def run_task(prompts: list[str], cfg: RunConfig, trace_dir: Path | None = 
                     out = await _call(client, "export", {"fmt": fmt}, cfg.tool_timeout_s)
                     if out["ok"]:
                         result.files[fmt] = out["path"]
-        except (TimeoutError, ValueError, KeyError) as e:  # keep the spans of the run even if finalizing fails
+        except (TimeoutError, ValueError, KeyError) as e:
             result.stop_reason = f"finalize_error: {type(e).__name__}"
     result.spans = tracer.spans
     return result
