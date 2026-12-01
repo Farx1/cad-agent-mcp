@@ -51,8 +51,10 @@ def fmt_ms(v):
     return f"{v / 1000:.2f} s" if v == v else "n/a"
 
 
-def build(rows: list[dict], out_dir: Path, source: str = "results/runs.jsonl",
+def build(all_rows: list[dict], out_dir: Path, source: str = "results/runs.jsonl",
           chart_name: str = "REPORT_success_by_level.png") -> str:
+    # A crashed run is retried on resume and appended: statistics use the last attempt of each run.
+    rows = list({(r["config"], r["task"], r["seed"]): r for r in all_rows}.values())
     configs = [c for c in CONFIGS if any(r["config"] == c for r in rows)]
     by = {c: [r for r in rows if r["config"] == c] for c in configs}
     n_tasks = len({r["task"] for r in rows})
@@ -78,7 +80,8 @@ def build(rows: list[dict], out_dir: Path, source: str = "results/runs.jsonl",
 
     lines += ["", "## Cost and latency (means per run unless stated)", "",
               "Prompt tokens = tokens Ollama actually evaluated; prefix tokens served from its KV cache are not counted. "
-              "Agent run = whole agent run including MCP server start-up, excluding the evaluation checks.", "",
+              "Agent run = whole agent run including MCP server start-up, excluding the evaluation checks. "
+              "Percentiles use linear interpolation (numpy default) over the final attempt of each run.", "",
               "| Config | LLM calls | Tool calls | Failed tool calls | Prompt tokens | Output tokens | "
               "LLM call p50 / p95 | Agent run p50 / p95 |", "|---|---|---|---|---|---|---|---|"]
     for c in configs:
@@ -98,6 +101,11 @@ def build(rows: list[dict], out_dir: Path, source: str = "results/runs.jsonl",
         cnt = Counter(r["failure"] for r in by[c] if not r["success"])
         lines.append(f"| `{c}` | " + " | ".join(str(cnt.get(k, 0)) for k in cats) + " |")
 
+    ever = {(r["config"], r["task"], r["seed"]) for r in all_rows if r["failure"] == "crash"}
+    final = sum(r["failure"] == "crash" for r in rows)
+    lines += ["", f"Crashes: {len(ever)} runs crashed at least once; {len(ever) - final} succeeded when retried on resume "
+              f"and {final} count as failures. `{source}` keeps every attempt ({len(all_rows)} lines); "
+              "this report uses the final attempt of each run."]
     lines += ["", "## Stop reasons", "", "| Config | " + " | ".join(
         sorted({r['stop_reason'].split(':')[0] for r in rows})) + " |"]
     reasons = sorted({r["stop_reason"].split(":")[0] for r in rows})
@@ -154,8 +162,6 @@ def main():
     ap.add_argument("--name", default="REPORT", help="output file stem: <name>.md and <name>_success_by_level.png")
     args = ap.parse_args()
     rows = [json.loads(line) for line in args.runs.read_text(encoding="utf-8").splitlines() if line.strip()]
-    # A crashed run is retried on resume and appended: keep only the last attempt of each run.
-    rows = list({(r["config"], r["task"], r["seed"]): r for r in rows}.values())
     report = build(rows, args.runs.parent, f"results/{args.runs.name}", chart_name=f"{args.name}_success_by_level.png")
     out = args.runs.parent / f"{args.name}.md"
     out.write_text(report, encoding="utf-8")

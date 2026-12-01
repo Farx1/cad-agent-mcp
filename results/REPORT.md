@@ -15,7 +15,7 @@ Success = every check in `eval/checks.py` passes (bbox, volume, holes, shape, wa
 
 ## Cost and latency (means per run unless stated)
 
-Prompt tokens = tokens Ollama actually evaluated; prefix tokens served from its KV cache are not counted. Agent run = whole agent run including MCP server start-up, excluding the evaluation checks.
+Prompt tokens = tokens Ollama actually evaluated; prefix tokens served from its KV cache are not counted. Agent run = whole agent run including MCP server start-up, excluding the evaluation checks. Percentiles use linear interpolation (numpy default) over the final attempt of each run.
 
 | Config | LLM calls | Tool calls | Failed tool calls | Prompt tokens | Output tokens | LLM call p50 / p95 | Agent run p50 / p95 |
 |---|---|---|---|---|---|---|---|
@@ -32,6 +32,8 @@ Prompt tokens = tokens Ollama actually evaluated; prefix tokens served from its 
 | `qwen2.5-7b+memory` | 19 | 13 | 0 | 15 | 11 | 7 | 0 | 0 | 0 | 1 |
 | `qwen2.5-7b-no-retry` | 5 | 11 | 0 | 21 | 19 | 3 | 0 | 0 | 0 | 0 |
 | `ministral-3` | 16 | 3 | 0 | 21 | 37 | 3 | 0 | 0 | 0 | 0 |
+
+Crashes: 4 runs crashed at least once; 3 succeeded when retried on resume and 1 count as failures. `results/runs.jsonl` keeps every attempt (364 lines); this report uses the final attempt of each run.
 
 ## Stop reasons
 

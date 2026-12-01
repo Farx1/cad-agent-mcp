@@ -60,7 +60,7 @@ each with its report, because what changed between them is part of the work.
 | v0 (discarded) | Hole positions not checked, ambiguous prompts, memory leak between near-duplicate tasks | not published | n/a |
 | [v1](results/REPORT_v1.md) | Corrected checks, prompts and memory exclusion | 28.9 ± 19.2 % | 38 (32 for `ministral-3`) |
 | [v2](results/REPORT_v2.md) | Agent loop: an unparsable tool call is fed back to the model instead of crashing; a prose-only answer gets one reminder | 28.9 ± 19.2 % | 7 (all Ollama timeouts) |
-| v3 (above) | One sampling seed per (task, seed) instead of the same seed for every task | 35.6 ± 1.9 % | 1 (Ollama timeout) |
+| v3 (above) | One sampling seed per (task, seed) instead of the same seed for every task | 35.6 ± 1.9 % | 4 Ollama timeouts, 3 recovered on retry, 1 counted as a failure |
 
 In v1 and v2, seed 1 gave 2 successes out of 30, against 12 for seeds 0 and 2. Every task
 used the same sampling seed, so all 30 tasks drew from one random stream and their

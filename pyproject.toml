@@ -29,6 +29,7 @@ packages = ["cadmcp", "agent", "eval", "api", "geomcheck"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-p no:cacheprovider"
 
 [tool.ruff]
