@@ -1,8 +1,3 @@
-"""Environment check for cad-agent-mcp.
-
-Run: .venv\\Scripts\\python scripts\\check_env.py [model ...]
-Prints one line per check (OK / FAIL / WARN) and exits 1 if a required check failed.
-"""
 import os
 import shutil
 import subprocess
@@ -13,7 +8,7 @@ from pathlib import Path
 DEFAULT_MODELS = ["deepseek-r1", "qwen2.5:7b", "ministral-3", "mistral:7b", "llama3"]
 EMBED_MODEL = "nomic-embed-text"
 
-results = []  # (name, ok, required)
+results: list[tuple[str, bool, bool]] = []
 
 
 def report(name, ok, detail="", required=True):
@@ -32,7 +27,6 @@ def check_cadquery():
         report("cadquery box 10x10x10", False, repr(e))
 
 
-# One fake CAD tool: enough to see whether the model emits a structured tool call.
 BOX_TOOL = {
     "type": "function",
     "function": {
@@ -62,7 +56,6 @@ def check_ollama(models):
     report("ollama server", True, f"{len(installed)} models")
 
     def is_installed(name):
-        # "llama3" matches "llama3:latest"
         return any(m == name or m.split(":")[0] == name for m in installed)
 
     has_embed = is_installed(EMBED_MODEL)
@@ -111,20 +104,14 @@ pybind11_add_module(hello hello.cpp)
 
 
 def msvc_env():
-    """Environment of a 'x64 Native Tools' prompt, so CMake's NMake generator finds cl.exe.
-
-    Works even when Visual Studio is not registered (no vswhere), where CMake's
-    "Visual Studio 17 2022" generator fails. Returns None if no usable cl.exe.
-    """
     roots = [Path(r"C:\Program Files\Microsoft Visual Studio"),
-             Path(r"C:\Program Files (x86)\Microsoft Visual Studio")]  # Build Tools land here
-    # A stray quote in a PATH entry (e.g. `C:\Program Files\WSL"`) makes vcvars64.bat crash.
+             Path(r"C:\Program Files (x86)\Microsoft Visual Studio")]
     clean = {**os.environ, "PATH": os.environ.get("PATH", "").replace('"', "")}
     for vcvars in (v for root in roots for v in root.glob("*/*/VC/Auxiliary/Build/vcvars64.bat")):
         out = subprocess.run(f'"{vcvars}" >nul && set', shell=True, capture_output=True, text=True,
                              env=clean).stdout
         env = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
-        path = next((v for k, v in env.items() if k.upper() == "PATH"), "")  # "Path" or "PATH"
+        path = next((v for k, v in env.items() if k.upper() == "PATH"), "")
         if shutil.which("cl", path=path):
             return env
     return None

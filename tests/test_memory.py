@@ -1,7 +1,7 @@
 from agent.memory import Memory
 
 
-def fake_embed(text):  # bag of three keywords: enough to test ranking and exclusion without Ollama
+def fake_embed(text):
     return [text.count("plate") + 0.01, text.count("flange") + 0.01, text.count("bracket") + 0.01]
 
 
@@ -13,9 +13,9 @@ def test_retrieval_ranks_by_similarity_and_excludes_own_task(tmp_path):
 
     assert [h["task_id"] for h in m.search("a flange", k=1)] == ["t-flange"]
     assert "t-flange" not in [h["task_id"] for h in m.search("a flange", k=3, exclude=frozenset({"t-flange"}))]
-    m.add("t-flange", "flange flange", [{"name": "cylinder", "args": {"diameter": 100}}])  # second seed
+    m.add("t-flange", "flange flange", [{"name": "cylinder", "args": {"diameter": 100}}])
     hits = [h["task_id"] for h in m.search("flange", k=2)]
-    assert hits[0] == "t-flange" and len(set(hits)) == 2  # never two copies of one task
-    assert len(Memory(tmp_path / "bank.jsonl", embed=fake_embed).entries) == 4  # persisted
+    assert hits[0] == "t-flange" and len(set(hits)) == 2
+    assert len(Memory(tmp_path / "bank.jsonl", embed=fake_embed).entries) == 4
     prompt = Memory.as_prompt(m.search("plate", k=1))
     assert "plate with holes" in prompt and 'box({"length": 100})' in prompt

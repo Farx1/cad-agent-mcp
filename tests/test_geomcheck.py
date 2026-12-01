@@ -3,7 +3,7 @@ import pytest
 from cadmcp import render
 from cadmcp.state import Session
 
-geomcheck = pytest.importorskip("geomcheck")  # built by scripts/build_geomcheck.py
+geomcheck = pytest.importorskip("geomcheck")
 
 BOX = ("box", {"length": 100, "width": 60, "height": 5})
 HOLE = ("hole", {"x": 50, "y": 30, "diameter": 10})
@@ -46,7 +46,7 @@ assert len(PARTS) == 20
 
 def test_malformed_stl_raises(tmp_path):
     bad = tmp_path / "truncated.stl"
-    bad.write_bytes(b"solid x" + b"\0" * 73 + (5).to_bytes(4, "little") + b"\0" * 16)  # claims 5 triangles, has none
+    bad.write_bytes(b"solid x" + b"\0" * 73 + (5).to_bytes(4, "little") + b"\0" * 16)
     with pytest.raises(RuntimeError):
         geomcheck.load_stl(str(bad))
 

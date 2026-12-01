@@ -1,12 +1,3 @@
-"""Run tasks x seeds x configurations, append one JSON line per run to results/runs.jsonl.
-
-Resumable: a (config, task, seed) already in the file is skipped, except crashes (retried).
-Memory protocol: the memory bank is filled only by successful runs of the
-baseline config, and a run never retrieves entries of its own task family
-(`family` in tasks.yaml groups near-duplicate prompts).
-
-Run: python -m eval.run_eval --configs qwen2.5-7b qwen2.5-7b+memory --seeds 3
-"""
 import argparse
 import hashlib
 import json
@@ -26,7 +17,7 @@ RESULTS = ROOT / "results"
 BASELINE = "qwen2.5-7b"
 CONFIGS = {
     BASELINE: RunConfig(model="qwen2.5:7b"),
-    "qwen2.5-7b+memory": RunConfig(model="qwen2.5:7b"),  # memory attached at run time
+    "qwen2.5-7b+memory": RunConfig(model="qwen2.5:7b"),
     "qwen2.5-7b-no-retry": RunConfig(model="qwen2.5:7b", retries=0),
     "ministral-3": RunConfig(model="ministral-3"),
 }
@@ -41,6 +32,16 @@ def summarize(spans: list[dict]) -> dict:
         "llm_ms": [s["latency_ms"] for s in llm], "tool_ms": [s["latency_ms"] for s in tools],
         "tool_errors": [s["error"] for s in tools if not s["ok"]],
     }
+
+
+def sampling_seed(task_id: str, seed: int) -> int:
+    return int(hashlib.sha256(f"{task_id}:{seed}".encode()).hexdigest()[:8], 16)
+
+
+def innermost_exception(e: BaseException) -> BaseException:
+    while isinstance(e, BaseExceptionGroup):
+        e = e.exceptions[0]
+    return e
 
 
 def main():
@@ -70,9 +71,7 @@ def main():
             for t in tasks:
                 if (name, t["id"], seed) in done:
                     continue
-                # One sampling seed per (task, seed): with the same seed for every task, all tasks share one random
-                # stream and their failures correlate (v2: seed 1 gave 2/30 vs 12/30 for seeds 0 and 2).
-                run_seed = int(hashlib.sha256(f"{t['id']}:{seed}".encode()).hexdigest()[:8], 16)
+                run_seed = sampling_seed(t["id"], seed)
                 cfg = replace(CONFIGS[name], seed=run_seed, memory_exclude=family[t["id"]],
                               memory=memory if name.endswith("+memory") else None)
                 t0 = time.perf_counter()
@@ -83,9 +82,8 @@ def main():
                            **summarize(res.spans), **check(res.state, res.files, references[t["id"]])}
                     if name == BASELINE and row["success"]:
                         memory.add(t["id"], " ".join(t["prompts"]), res.calls)
-                except Exception as e:  # infrastructure failure: recorded, never hidden, retried on resume
-                    while isinstance(e, BaseExceptionGroup):  # anyio task groups wrap the real error
-                        e = e.exceptions[0]
+                except Exception as e:
+                    e = innermost_exception(e)
                     row = {"run_id": None, "stop_reason": f"crash: {type(e).__name__}: {str(e)[:200]}", "success": False,
                            "failure": "crash"}
                 row = {"config": name, "model": cfg.model, "task": t["id"], "level": t["level"], "seed": seed,

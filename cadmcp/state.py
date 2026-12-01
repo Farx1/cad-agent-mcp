@@ -1,8 +1,3 @@
-"""Session state: the feature tree is the source of truth.
-
-Geometry is rebuilt by replaying the features, so undo = drop the last feature
-and replay, and persistence = store the feature list as JSON in SQLite.
-"""
 import json
 import sqlite3
 from contextlib import closing
@@ -49,11 +44,11 @@ class Session:
             return {"ok": False, "error": f"invalid arguments for {op}: {_validation_message(e)}"}
         except (ToolError, ValueError) as e:
             return {"ok": False, "error": str(e)}
-        except Exception as e:  # CAD kernel (OCC) errors: report them, never crash the tool call
+        except Exception as e:
             return {"ok": False, "error": f"{op} failed in the CAD kernel ({type(e).__name__}: {e}); "
                                          "check the dimensions and positions"}
         features = [*self.features, {"op": op, "params": p.model_dump(exclude_defaults=True)}]
-        self.save(features)  # save first: if it raises, memory state is untouched
+        self.save(features)
         self.features, self.bodies = features, bodies
         return {"ok": True, "op": op, "state": self.measure()}
 
@@ -70,7 +65,7 @@ class Session:
     def save(self, features: list[dict]) -> None:
         if not self.db_path:
             return
-        with closing(sqlite3.connect(self.db_path)) as db, db:  # closing() releases the file lock on Windows
+        with closing(sqlite3.connect(self.db_path)) as db, db:
             db.execute("CREATE TABLE IF NOT EXISTS parts (name TEXT PRIMARY KEY, features TEXT NOT NULL)")
             db.execute("INSERT OR REPLACE INTO parts VALUES (?, ?)", (self.name, json.dumps(features)))
 

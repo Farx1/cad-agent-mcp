@@ -16,6 +16,9 @@ namespace geomcheck {
 
 namespace {
 
+constexpr std::size_t BINARY_STL_HEADER_BYTES = 84;
+constexpr std::size_t BINARY_STL_TRIANGLE_BYTES = 50;
+
 Vec sub(const Vec& a, const Vec& b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
 double dot(const Vec& a, const Vec& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 Vec cross(const Vec& a, const Vec& b) {
@@ -23,8 +26,7 @@ Vec cross(const Vec& a, const Vec& b) {
 }
 Vec axpy(const Vec& p, double s, const Vec& d) { return {p[0] + s * d[0], p[1] + s * d[1], p[2] + s * d[2]}; }
 
-// Squared distance from p to triangle abc (Ericson, Real-Time Collision Detection 5.1.5).
-double dist2_point_tri(const Vec& p, const Vec& a, const Vec& b, const Vec& c) {
+double squared_distance_point_triangle(const Vec& p, const Vec& a, const Vec& b, const Vec& c) {
     auto sq = [&](const Vec& q) { Vec d = sub(p, q); return dot(d, d); };
     Vec ab = sub(b, a), ac = sub(c, a), ap = sub(p, a);
     double d1 = dot(ab, ap), d2 = dot(ac, ap);
@@ -51,8 +53,6 @@ double tri_area(const Vec* t) {
     return 0.5 * std::sqrt(dot(n, n));
 }
 
-// ponytail: brute force O(n * T) per direction (n samples x T triangles); fine for T up to ~1e5.
-// Upgrade: build a BVH (or kd-tree over triangle centroids) over the other mesh and prune by box distance.
 double directed(const Mesh& a, const Mesh& b, int n, std::mt19937_64& rng) {
     std::vector<double> cum;
     double total = 0;
@@ -64,12 +64,12 @@ double directed(const Mesh& a, const Mesh& b, int n, std::mt19937_64& rng) {
         std::size_t i = std::lower_bound(cum.begin(), cum.end(), u(rng) * total) - cum.begin();
         i = std::min(i, cum.size() - 1);
         const Vec* t = &a.vertices[3 * i];
-        double r1 = std::sqrt(u(rng)), r2 = u(rng);  // uniform point on triangle
+        double r1 = std::sqrt(u(rng)), r2 = u(rng);
         Vec p = axpy(axpy(t[0], r1 * (1 - r2), sub(t[1], t[0])), r1 * r2, sub(t[2], t[0]));
         double best = std::numeric_limits<double>::max();
         for (std::size_t j = 0; j < b.n_triangles(); ++j) {
             const Vec* s = &b.vertices[3 * j];
-            best = std::min(best, dist2_point_tri(p, s[0], s[1], s[2]));
+            best = std::min(best, squared_distance_point_triangle(p, s[0], s[1], s[2]));
         }
         worst = std::max(worst, best);
     }
@@ -117,7 +117,7 @@ Mesh load_ascii(const std::string& data) {
     return m;
 }
 
-}  // namespace
+}
 
 double Mesh::volume() const {
     double v = 0;
@@ -144,8 +144,6 @@ std::array<Vec, 2> Mesh::bbox() const {
 
 bool Mesh::is_watertight(double eps) const {
     if (vertices.empty() || eps <= 0) return false;
-    // ponytail: llround(v/eps) welding: two vertices straddling a cell border do not merge (false negative possible),
-    // and edge orientation is not checked. Upgrade: probe the 27 neighbour cells / check each edge is used once per direction.
     std::unordered_map<Key, std::uint32_t, KeyHash> ids;
     std::vector<std::uint32_t> id(vertices.size());
     for (std::size_t i = 0; i < vertices.size(); ++i) {
@@ -156,7 +154,7 @@ bool Mesh::is_watertight(double eps) const {
     std::unordered_map<std::uint64_t, int> edges;
     for (std::size_t t = 0; t < n_triangles(); ++t) {
         std::uint32_t a = id[3 * t], b = id[3 * t + 1], c = id[3 * t + 2];
-        if (a == b || b == c || a == c) continue;  // degenerate after merge
+        if (a == b || b == c || a == c) continue;
         for (auto [u, w] : {std::pair{a, b}, std::pair{b, c}, std::pair{c, a}})
             ++edges[(std::uint64_t(std::min(u, w)) << 32) | std::max(u, w)];
     }
@@ -170,13 +168,13 @@ Mesh load_stl(const std::string& path) {
     std::string data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
     if (f.bad()) throw std::runtime_error("cannot read " + path);
     bool binary = false;
-    if (data.size() >= 84) {
+    if (data.size() >= BINARY_STL_HEADER_BYTES) {
         std::uint32_t n;
         std::memcpy(&n, data.data() + 80, 4);
-        binary = data.size() == 84 + 50 * std::size_t(n);  // exact size beats "solid" header sniffing
+        binary = data.size() == BINARY_STL_HEADER_BYTES + BINARY_STL_TRIANGLE_BYTES * std::size_t(n);
     }
     if (!binary && data.compare(0, 5, "solid") != 0)
-        throw std::runtime_error(data.size() >= 84 ? "binary STL size mismatch: " + path : "not an STL file: " + path);
+        throw std::runtime_error(data.size() >= BINARY_STL_HEADER_BYTES ? "binary STL size mismatch: " + path : "not an STL file: " + path);
     Mesh m = binary ? load_binary(data) : load_ascii(data);
     if (m.vertices.empty()) throw std::runtime_error("invalid STL: no triangles" + path);
     for (const Vec& v : m.vertices)
@@ -190,4 +188,4 @@ double sampled_distance(const Mesh& a, const Mesh& b, int n, unsigned seed) {
     return std::max(directed(a, b, n, rng), directed(b, a, n, rng));
 }
 
-}  // namespace geomcheck
+}

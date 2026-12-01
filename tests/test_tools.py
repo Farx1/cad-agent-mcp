@@ -98,14 +98,14 @@ def test_invalid_calls_return_actionable_errors(op, params, expected):
     res = s.apply(op, params)
     assert not res["ok"]
     assert expected in res["error"]
-    assert len(s.features) == 1  # rejected operations leave the tree untouched
+    assert len(s.features) == 1
 
 
 def test_kernel_errors_and_empty_results_are_reported_not_raised():
     s = Session()
     ok(s.apply("box", {"length": 10, "width": 10, "height": 10}))
     ok(s.apply("box", {"length": 20, "width": 20, "height": 20, "x": -5, "y": -5, "z": -5, "body": "big"}))
-    res = s.apply("boolean", {"op": "difference", "tool": "big"})  # big swallows main
+    res = s.apply("boolean", {"op": "difference", "tool": "big"})
     assert not res["ok"] and "main" in res["error"]
     ok(s.apply("box", {"length": 5, "width": 5, "height": 5, "x": 100, "body": "far"}))
     res = s.apply("boolean", {"op": "difference", "tool": "far"})
@@ -116,7 +116,7 @@ def test_kernel_errors_and_empty_results_are_reported_not_raised():
 def test_fillet_on_cylinder_seam_is_explained():
     s = Session()
     ok(s.apply("cylinder", {"diameter": 20, "height": 10}))
-    res = s.apply("fillet", {"radius": 1, "edges": "vertical"})  # OCC refuses to round the seam edge
+    res = s.apply("fillet", {"radius": 1, "edges": "vertical"})
     assert not res["ok"] and "seam" in res["error"]
 
 
@@ -138,7 +138,7 @@ def test_persistence_replays_feature_tree(tmp_path):
     assert loaded.features == s.features
     assert loaded.measure() == s.measure()
     assert s.undo()["ok"]
-    assert Session.load("plate", db).features == s.features  # undo is persisted too
+    assert Session.load("plate", db).features == s.features
 
 
 @pytest.mark.parametrize("fmt", ["step", "stl", "png"])

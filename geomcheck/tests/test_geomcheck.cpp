@@ -16,11 +16,10 @@ using Tri = std::array<Vec, 3>;
 #define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); std::exit(1); } } while (0)
 #define NEAR(a, b, tol) CHECK(std::fabs((a) - (b)) < (tol))
 
-// Unit cube, outward CCW triangles, shifted by dx along x.
 std::vector<Tri> cube(double dx = 0) {
     const int f[12][3] = {{0, 2, 1}, {0, 3, 2}, {4, 5, 6}, {4, 6, 7}, {0, 1, 5}, {0, 5, 4},
                           {3, 7, 6}, {3, 6, 2}, {0, 4, 7}, {0, 7, 3}, {1, 2, 6}, {1, 6, 5}};
-    auto p = [&](int i) {  // ring 0-3 on z=0, 4-7 on z=1
+    auto p = [&](int i) {
         return Vec{double((i & 1) ^ ((i >> 1) & 1)) + dx, double((i >> 1) & 1), double(i >> 2)};
     };
     std::vector<Tri> t;
@@ -41,7 +40,7 @@ void write_ascii(const std::string& path, const std::vector<Tri>& ts) {
 
 void write_binary(const std::string& path, const std::vector<Tri>& ts) {
     std::ofstream o(path, std::ios::binary);
-    char hdr[80] = "solid looks-ascii-but-is-binary";  // header sniffing must not fool the loader
+    char hdr[80] = "solid looks-ascii-but-is-binary";
     o.write(hdr, 80);
     std::uint32_t n = ts.size();
     o.write(reinterpret_cast<char*>(&n), 4);
@@ -89,7 +88,7 @@ int main() {
         try { load_stl(p); } catch (const std::runtime_error&) { return true; }
         return false;
     };
-    write_binary("trunc.stl", cube());  // "solid" header + size != 84 + 50n
+    write_binary("trunc.stl", cube());
     { std::ifstream i("trunc.stl", std::ios::binary); std::string d((std::istreambuf_iterator<char>(i)), {});
       std::ofstream o("trunc.stl", std::ios::binary); o.write(d.data(), d.size() - 10); }
     CHECK(throws("trunc.stl"));

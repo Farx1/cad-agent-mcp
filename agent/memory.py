@@ -1,10 +1,3 @@
-"""Long-term memory: successful parts, retrieved by embedding similarity.
-
-Each entry = request text + the tool calls that built it. At run time the two
-nearest entries are injected into the system prompt as worked examples.
-The caller passes the task ids to exclude (in the evaluation: the whole family
-of near-duplicate tasks), so a run never sees its own answer.
-"""
 import json
 import math
 from pathlib import Path
@@ -24,7 +17,7 @@ def _load(path: Path) -> list[dict]:
     for line in path.read_text(encoding="utf-8").splitlines() if path.exists() else []:
         try:
             entries.append(json.loads(line))
-        except json.JSONDecodeError:  # truncated last line after a crash: skip it, keep the rest
+        except json.JSONDecodeError:
             continue
     return entries
 
@@ -43,14 +36,13 @@ class Memory:
             f.write(json.dumps(entry) + "\n")
 
     def search(self, request: str, k: int = 2, exclude: frozenset[str] = frozenset()) -> list[dict]:
-        # shortcut: linear scan over all entries; fine for hundreds, use a vector index beyond that.
         candidates = [e for e in self.entries if e["task_id"] not in exclude]
         if not candidates:
             return []
         q = self.embed(request)
         hits, seen = [], set()
         for e in sorted(candidates, key=lambda e: -_cos(q, e["embedding"])):
-            if e["task_id"] not in seen:  # one example per task: seeds of the same task are duplicates
+            if e["task_id"] not in seen:
                 hits.append(e)
                 seen.add(e["task_id"])
             if len(hits) == k:

@@ -1,12 +1,11 @@
-"""Export bodies to STEP / STL / PNG. PNG = matplotlib view of the tessellated mesh."""
 from pathlib import Path
 
 import cadquery as cq
 import matplotlib
 
-matplotlib.use("Agg")  # no display needed (CI, Docker)
-import matplotlib.pyplot as plt  # noqa: E402
-from mpl_toolkits.mplot3d.art3d import Poly3DCollection  # noqa: E402
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 
 def _compound(bodies: dict) -> cq.Shape:

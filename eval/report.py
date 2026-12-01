@@ -1,7 +1,3 @@
-"""Build results/REPORT.md (+ chart) from results/runs.jsonl. Never edit the report by hand.
-
-Run: python -m eval.report
-"""
 import argparse
 import json
 import statistics as st
@@ -11,15 +7,15 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
 
-from eval.checks import ORDER  # noqa: E402
-from eval.run_eval import BASELINE, CONFIGS  # noqa: E402
+from eval.checks import ORDER
+from eval.run_eval import BASELINE, CONFIGS
 
 RESULTS = Path(__file__).resolve().parent.parent / "results"
 LEVELS = ["easy", "medium", "hard"]
-COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]  # categorical slots 1-4, fixed order = CONFIGS order
+COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]
 
 
 def pct(xs):
@@ -53,7 +49,6 @@ def fmt_ms(v):
 
 def build(all_rows: list[dict], out_dir: Path, source: str = "results/runs.jsonl",
           chart_name: str = "REPORT_success_by_level.png") -> str:
-    # A crashed run is retried on resume and appended: statistics use the last attempt of each run.
     rows = list({(r["config"], r["task"], r["seed"]): r for r in all_rows}.values())
     configs = [c for c in CONFIGS if any(r["config"] == c for r in rows)]
     by = {c: [r for r in rows if r["config"] == c] for c in configs}
