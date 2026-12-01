@@ -38,9 +38,9 @@ What the numbers say:
   run instead of 1.9, and 6,593 prompt tokens instead of 2,833.
 - **Naive memory hurts, and the traces show why.** With two retrieved examples injected as
   text (`box({...})`), 15 of 89 runs end without a single tool call, against 2 of 90
-  without memory. The model imitates the text format of the examples, and it reuses
-  their body names (10 `no body named 'b1'` errors). This is a negative result, kept as
-  measured.
+  without memory: the model imitates the text format of the examples instead of
+  calling tools. Calls on a body that does not exist (`no body named 'b1'`) also rise,
+  from 10 to 17. This is a negative result, kept as measured.
 - **The independent verifier agrees with the kernel.** On the 311 STL files exported by the
   agent, the C++ volume differs from the CadQuery volume by at most 4.55e-4 (median
   8.8e-6). 303 of the 311 meshes (97.4 %) are watertight.
