@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+build/
+.pytest_cache/
+traces/
+out/
+.claude/
+*.pyd
+*.so
+*.egg-info/
+results/pilot.jsonl
+results/memory_bank.jsonl
+results/eval_log.txt
+results/.archive/
+fiches/

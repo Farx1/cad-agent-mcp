@@ -1,0 +1,11 @@
+.venv
+.git
+.claude
+out
+traces
+results
+fiches
+**/__pycache__
+geomcheck/build
+**/*.pyd
+**/*.so

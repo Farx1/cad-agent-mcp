@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "cad-agent-mcp": {
+      "command": "E:\\claude-projects\\cad-agent-mcp\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "cadmcp.server"],
+      "env": { "PYTHONPATH": "E:\\claude-projects\\cad-agent-mcp\\.claude\\worktrees\\etape-0" }
+    }
+  }
+}

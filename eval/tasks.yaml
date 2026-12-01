@@ -1,0 +1,264 @@
+# Evaluation tasks. `prompts` = user turns (several = multi-turn modification).
+# `family` groups near-duplicate tasks: memory retrieval excludes the whole family of the task being solved.
+# `reference` = tool calls that build the expected final part; the checker builds it
+# with the same CAD kernel and compares geometry (see eval/checks.py).
+
+- id: e01-plate
+  level: easy
+  prompts: ["Make a rectangular plate 100 x 60 x 5 mm."]
+  reference:
+    - [box, {length: 100, width: 60, height: 5}]
+
+- id: e02-cube-hole
+  level: easy
+  family: cube-hole
+  prompts: ["A 40 mm cube with a 10 mm through hole in the centre of the top face."]
+  reference:
+    - [box, {length: 40, width: 40, height: 40}]
+    - [hole, {x: 20, y: 20, diameter: 10}]
+
+- id: e03-spacer
+  level: easy
+  prompts: ["A cylindrical spacer: outer diameter 20 mm, height 15 mm, with an 8.5 mm through hole along its axis."]
+  reference:
+    - [cylinder, {diameter: 20, height: 15}]
+    - [hole, {x: 0, y: 0, diameter: 8.5}]
+
+- id: e04-plate-m6
+  level: easy
+  family: plate-centre-hole
+  prompts: ["Plate 80 x 50 x 4 mm with one M6 clearance hole through its centre."]
+  reference:
+    - [box, {length: 80, width: 50, height: 4}]
+    - [hole, {x: 40, y: 25, thread: M6}]
+
+- id: e05-blind-hole
+  level: easy
+  family: block-hole
+  prompts: ["Block 50 x 30 x 20 mm with a blind hole, 10 mm diameter and 12 mm deep, in the centre of the top face."]
+  reference:
+    - [box, {length: 50, width: 30, height: 20}]
+    - [hole, {x: 25, y: 15, diameter: 10, depth: 12}]
+
+- id: e06-disc
+  level: easy
+  prompts: ["A disc 80 mm in diameter and 6 mm thick."]
+  reference:
+    - [cylinder, {diameter: 80, height: 6}]
+
+- id: e07-two-holes
+  level: easy
+  prompts: ["Plate 120 x 40 x 8 mm with two 8 mm through holes, centred on the width, with hole centres 20 mm from each short end."]
+  reference:
+    - [box, {length: 120, width: 40, height: 8}]
+    - [hole_grid, {x: 20, y: 20, nx: 2, ny: 1, pitch_x: 80, diameter: 8}]
+
+- id: e08-chamfered-cube
+  level: easy
+  prompts: ["A 30 mm cube with a 2 mm chamfer on all edges."]
+  reference:
+    - [box, {length: 30, width: 30, height: 30}]
+    - [chamfer, {size: 2, edges: all}]
+
+- id: e09-rounded-plate
+  level: easy
+  prompts: ["Square plate 60 x 60 x 5 mm with its four vertical corner edges rounded with a 5 mm radius."]
+  reference:
+    - [box, {length: 60, width: 60, height: 5}]
+    - [fillet, {radius: 5, edges: vertical}]
+
+- id: e10-tube
+  level: easy
+  prompts: ["A tube 40 mm long (vertical), outer diameter 30 mm, inner diameter 20 mm."]
+  reference:
+    - [cylinder, {diameter: 30, height: 40}]
+    - [hole, {x: 0, y: 0, diameter: 20}]
+
+- id: m01-plate-4xm6
+  level: medium
+  family: plate-4-holes
+  prompts: ["Plate 100 x 60 x 5 mm with four M6 clearance holes, each hole centre 10 mm from the two nearest edges."]
+  reference:
+    - [box, {length: 100, width: 60, height: 5}]
+    - [hole_grid, {x: 10, y: 10, nx: 2, ny: 2, pitch_x: 80, pitch_y: 40, thread: M6}]
+
+- id: m02-flange
+  level: medium
+  family: flange
+  prompts: ["Flange: disc 100 mm diameter, 10 mm thick, with a 40 mm central bore and six 8 mm holes on a 70 mm pitch circle diameter, one hole on the +X axis."]
+  reference:
+    - [cylinder, {diameter: 100, height: 10}]
+    - [hole, {x: 0, y: 0, diameter: 40}]
+    - [hole_circle, {count: 6, radius: 35, diameter: 8}]
+
+- id: m03-l-bracket
+  level: medium
+  family: l-bracket
+  prompts: ["L-bracket: base plate 60 x 40 x 5 mm, plus a vertical wall 5 mm thick and 40 mm tall (total height) standing along the 40 mm edge at x = 0."]
+  reference:
+    - [box, {length: 60, width: 40, height: 5}]
+    - [box, {length: 5, width: 40, height: 40, body: wall}]
+    - [boolean, {op: union, tool: wall}]
+
+- id: m04-l-bracket-holes
+  level: medium
+  family: l-bracket
+  prompts: ["L-bracket: base 60 x 40 x 5 mm, vertical wall 5 mm thick and 40 mm tall (total height, base included) along the 40 mm edge at x = 0. Add two M6 clearance holes through the base at x = 35 mm, y = 10 mm and y = 30 mm."]
+  reference:
+    - [box, {length: 60, width: 40, height: 5}]
+    - [box, {length: 5, width: 40, height: 40, body: wall}]
+    - [boolean, {op: union, tool: wall}]
+    - [hole_grid, {x: 35, y: 10, nx: 1, ny: 2, pitch_y: 20, thread: M6}]
+
+- id: m05-grid-plate
+  level: medium
+  prompts: ["Plate 150 x 100 x 10 mm with a 3 x 2 grid of 10 mm through holes: first hole at (35, 30), spacing 40 mm in both directions."]
+  reference:
+    - [box, {length: 150, width: 100, height: 10}]
+    - [hole_grid, {x: 35, y: 30, nx: 3, ny: 2, pitch_x: 40, pitch_y: 40, diameter: 10}]
+
+- id: m06-block-fillet-hole
+  level: medium
+  prompts: ["Block 80 x 40 x 30 mm with vertical edges filleted at 4 mm and a 12 mm through hole in the centre of the top face."]
+  reference:
+    - [box, {length: 80, width: 40, height: 30}]
+    - [fillet, {radius: 4, edges: vertical}]
+    - [hole, {x: 40, y: 20, diameter: 12}]
+
+- id: m07-disc-m5
+  level: medium
+  family: flange
+  prompts: ["Disc 60 mm diameter, 8 mm thick, with four M5 clearance holes on a 44 mm pitch circle diameter, one hole on the +X axis."]
+  reference:
+    - [cylinder, {diameter: 60, height: 8}]
+    - [hole_circle, {count: 4, radius: 22, thread: M5}]
+
+- id: m08-plate-chamfer-holes
+  level: medium
+  prompts: ["Plate 100 x 50 x 6 mm, 1 mm chamfer on the top edges, and two M6 clearance holes at (15, 25) and (85, 25). Chamfer first, then drill."]
+  reference:
+    - [box, {length: 100, width: 50, height: 6}]
+    - [chamfer, {size: 1, edges: top}]
+    - [hole_grid, {x: 15, y: 25, nx: 2, ny: 1, pitch_x: 70, thread: M6}]
+
+- id: m09-t-rib
+  level: medium
+  prompts: ["Base plate 80 x 40 x 6 mm with a vertical rib on top: rib 6 mm thick, 40 mm long, 30 mm tall, running along the Y direction and centred on the base in X."]
+  reference:
+    - [box, {length: 80, width: 40, height: 6}]
+    - [box, {length: 6, width: 40, height: 30, x: 37, z: 6, body: rib}]
+    - [boolean, {op: union, tool: rib}]
+
+- id: m10-boss
+  level: medium
+  prompts: ["Plate 80 x 80 x 8 mm with a cylindrical boss 30 mm diameter and 20 mm tall centred on top, and a 16 mm hole through boss and plate."]
+  reference:
+    - [box, {length: 80, width: 80, height: 8}]
+    - [cylinder, {diameter: 30, height: 20, x: 40, y: 40, z: 8, body: boss}]
+    - [boolean, {op: union, tool: boss}]
+    - [hole, {x: 40, y: 40, diameter: 16}]
+
+- id: h01-change-thread
+  level: hard
+  family: plate-4-holes
+  prompts:
+    - "Plate 100 x 60 x 5 mm with four M6 clearance holes, each hole centre 10 mm from the two nearest edges."
+    - "Change the four holes to M8."
+  reference:
+    - [box, {length: 100, width: 60, height: 5}]
+    - [hole_grid, {x: 10, y: 10, nx: 2, ny: 2, pitch_x: 80, pitch_y: 40, thread: M8}]
+
+- id: h02-add-chamfer
+  level: hard
+  family: cube-hole
+  prompts:
+    - "A 40 mm cube with a 10 mm through hole in the centre of the top face."
+    - "Add a 1 mm chamfer on the top edges."
+  reference:
+    - [box, {length: 40, width: 40, height: 40}]
+    - [hole, {x: 20, y: 20, diameter: 10}]
+    - [chamfer, {size: 1, edges: top}]
+
+- id: h03-more-holes
+  level: hard
+  family: flange
+  prompts:
+    - "Flange: disc 100 mm diameter, 10 mm thick, with six 8 mm holes on a 70 mm pitch circle diameter, one hole on the +X axis."
+    - "Use eight holes instead of six."
+  reference:
+    - [cylinder, {diameter: 100, height: 10}]
+    - [hole_circle, {count: 8, radius: 35, diameter: 8}]
+
+- id: h04-bracket-fillet
+  level: hard
+  family: l-bracket
+  prompts:
+    - "L-bracket: base plate 60 x 40 x 5 mm, plus a vertical wall 5 mm thick and 40 mm tall (total height, base included) along the 40 mm edge at x = 0."
+    - "Round all vertical edges with a 2 mm radius."
+  reference:
+    - [box, {length: 60, width: 40, height: 5}]
+    - [box, {length: 5, width: 40, height: 40, body: wall}]
+    - [boolean, {op: union, tool: wall}]
+    - [fillet, {radius: 2, edges: vertical}]
+
+- id: h05-resize-block
+  level: hard
+  family: block-hole
+  prompts:
+    - "Block 50 x 30 x 20 mm."
+    - "Add a blind hole 8 mm in diameter and 10 mm deep in the centre of the top face."
+    - "Make the block 60 mm long instead of 50, keeping the hole centred."
+  reference:
+    - [box, {length: 60, width: 30, height: 20}]
+    - [hole, {x: 30, y: 15, diameter: 8, depth: 10}]
+
+- id: h06-bracket-full
+  level: hard
+  family: l-bracket
+  prompts: ["Angle bracket: base 80 x 50 x 6 mm, vertical wall 6 mm thick and 40 mm tall (total height, base included) along the 50 mm edge at x = 0, two M8 clearance holes through the base at x = 50 mm, y = 15 mm and y = 35 mm, and a 1 mm chamfer on the top edges of the wall."]
+  reference:
+    - [box, {length: 80, width: 50, height: 6}]
+    - [box, {length: 6, width: 50, height: 40, body: wall}]
+    - [boolean, {op: union, tool: wall}]
+    - [hole_grid, {x: 50, y: 15, nx: 1, ny: 2, pitch_y: 20, thread: M8}]
+    - [chamfer, {size: 1, edges: top}]
+
+- id: h07-mounting-plate
+  level: hard
+  prompts: ["Mounting plate 120 x 80 x 6 mm with vertical corner edges rounded at 6 mm, four M5 clearance holes with centres 8 mm from the two nearest edges, and a 30 mm central bore."]
+  reference:
+    - [box, {length: 120, width: 80, height: 6}]
+    - [fillet, {radius: 6, edges: vertical}]
+    - [hole_grid, {x: 8, y: 8, nx: 2, ny: 2, pitch_x: 104, pitch_y: 64, thread: M5}]
+    - [hole, {x: 60, y: 40, diameter: 30}]
+
+- id: h08-pipe-flange
+  level: hard
+  family: flange
+  prompts: ["Pipe flange: disc 120 mm diameter and 12 mm thick, with a hub 60 mm diameter rising 30 mm above the disc, a 40 mm bore through everything, and eight M10 clearance holes on a 90 mm pitch circle diameter, one hole on the +X axis."]
+  reference:
+    - [cylinder, {diameter: 120, height: 12}]
+    - [cylinder, {diameter: 60, height: 30, z: 12, body: hub}]
+    - [boolean, {op: union, tool: hub}]
+    - [hole, {x: 0, y: 0, diameter: 40}]
+    - [hole_circle, {count: 8, radius: 45, thread: M10}]
+
+- id: h09-thicker-plate
+  level: hard
+  family: plate-centre-hole
+  prompts:
+    - "Plate 100 x 60 x 5 mm with a 20 mm through hole in its centre."
+    - "Make the plate 8 mm thick, keeping the hole."
+  reference:
+    - [box, {length: 100, width: 60, height: 8}]
+    - [hole, {x: 50, y: 30, diameter: 20}]
+
+- id: h10-stepped-shaft
+  level: hard
+  prompts: ["Stepped shaft along Z, all sections coaxial: 30 mm diameter for 20 mm, then 20 mm diameter for 30 mm, then 10 mm diameter for 10 mm (total length 60 mm)."]
+  reference:
+    - [cylinder, {diameter: 30, height: 20}]
+    - [cylinder, {diameter: 20, height: 30, z: 20, body: s2}]
+    - [boolean, {op: union, tool: s2}]
+    - [cylinder, {diameter: 10, height: 10, z: 50, body: s3}]
+    - [boolean, {op: union, tool: s3}]
