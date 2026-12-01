@@ -2,8 +2,6 @@ from pathlib import Path
 
 import cadquery as cq
 import matplotlib
-
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
@@ -29,6 +27,7 @@ def export(bodies: dict, fmt: str, path: Path) -> Path:
 def render_png(shape: cq.Shape, path: Path) -> None:
     verts, tris = shape.tessellate(0.1, 0.2)
     pts = [(v.x, v.y, v.z) for v in verts]
+    plt.switch_backend("Agg")
     fig = plt.figure(figsize=(6, 6))
     ax = fig.add_subplot(projection="3d")
     ax.add_collection3d(Poly3DCollection([[pts[i] for i in t] for t in tris], facecolors="#9fb3c8",

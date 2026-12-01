@@ -4,8 +4,6 @@ import sys
 from pathlib import Path
 
 import pybind11
-
-sys.path.insert(0, str(Path(__file__).parent))
 from check_env import msvc_env
 
 PKG = Path(__file__).resolve().parent.parent / "geomcheck"

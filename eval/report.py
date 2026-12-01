@@ -4,9 +4,6 @@ import statistics as st
 from collections import Counter
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -132,6 +129,7 @@ def build(all_rows: list[dict], out_dir: Path, source: str = "results/runs.jsonl
 
 
 def chart(by, configs, path):
+    plt.switch_backend("Agg")
     fig, ax = plt.subplots(figsize=(8, 4))
     w = 0.8 / len(configs)
     for i, c in enumerate(configs):
