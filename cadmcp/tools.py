@@ -155,6 +155,12 @@ def _drill(bodies, p: HoleSize, pts):
         if x - r < bb.xmin - 1e-6 or x + r > bb.xmax + 1e-6 or y - r < bb.ymin - 1e-6 or y + r > bb.ymax + 1e-6:
             raise ToolError(f"hole d={p.d:g} at ({x:g}, {y:g}) is outside the part footprint "
                             f"x=[{bb.xmin:g}, {bb.xmax:g}], y=[{bb.ymin:g}, {bb.ymax:g}]")
+    zmid = bb.zmax - 1e-3 if p.depth is not None else bb.zmin + 1e-3
+    solid = wp.val()
+    for x, y in pts:
+        rim = (cq.Vector(x + r * math.cos(k * math.pi / 8), y + r * math.sin(k * math.pi / 8), zmid) for k in range(16))
+        if not all(solid.isInside(v, 1e-6) for v in rim):
+            raise ToolError(f"hole d={p.d:g} at ({x:g}, {y:g}) breaks through the part wall (leaves the material outline)")
     length = p.depth if p.depth is not None else bb.zlen + 2
     z0 = bb.zmax - length if p.depth is not None else bb.zmin - 1
     for x, y in pts:

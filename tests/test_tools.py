@@ -54,6 +54,16 @@ def test_bolt_circle_on_flange():
     assert m["cylindrical_faces"] == 1 + 6
 
 
+@pytest.mark.parametrize("x, y, d, accepted", [(7, 7, 4, False), (8.5, 0, 6, False), (0, 0, 4, True)])
+def test_hole_must_stay_inside_cylinder_wall(x, y, d, accepted):
+    s = Session()
+    ok(s.apply("cylinder", {"diameter": 20, "height": 10}))
+    res = s.apply("hole", {"x": x, "y": y, "diameter": d})
+    assert res["ok"] is accepted, res
+    if not accepted:
+        assert "wall" in res["error"] or "outside the part footprint" in res["error"]
+
+
 def test_fillet_and_chamfer():
     s = plate()
     before = s.measure()["bodies"]["main"]["volume"]
