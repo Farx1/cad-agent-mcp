@@ -1,5 +1,6 @@
 import re
 from pathlib import Path
+from typing import Annotated
 
 import anyio
 from fastapi import FastAPI, HTTPException
@@ -19,8 +20,24 @@ LIMITER = anyio.CapacityLimiter(1)
 DESIGN_TIMEOUT_SECONDS = 600
 
 
+Prompt = Annotated[str, Field(max_length=2000)]
+
+
+def _verify(res):
+    if not (geomcheck and "stl" in res.files and res.state):
+        return None
+    try:
+        mesh = geomcheck.load_stl(res.files["stl"])
+        cad_volume = sum(b["volume"] for b in res.state["bodies"].values())
+        return {"watertight": mesh.is_watertight(), "stl_volume": round(mesh.volume(), 3),
+                "cad_volume": cad_volume,
+                "relative_volume_error": abs(mesh.volume() - cad_volume) / cad_volume if cad_volume else None}
+    except Exception:
+        return None
+
+
 class DesignRequest(BaseModel):
-    prompts: list[str] = Field(min_length=1, max_length=5, description="One or more user turns")
+    prompts: list[Prompt] = Field(min_length=1, max_length=5, description="One or more user turns")
     model: str = Field("qwen2.5:7b", pattern=r"^[\w.:-]{1,64}$")
     seed: int = Field(0, ge=0, le=2**31 - 1)
 
@@ -32,8 +49,6 @@ def health():
 
 @app.post("/design")
 async def design(req: DesignRequest):
-    if any(len(p) > 2000 for p in req.prompts):
-        raise HTTPException(422, "each prompt must be at most 2000 characters")
     try:
         async with LIMITER:
             with anyio.fail_after(DESIGN_TIMEOUT_SECONDS):
@@ -42,15 +57,8 @@ async def design(req: DesignRequest):
         raise HTTPException(504, f"agent run exceeded {DESIGN_TIMEOUT_SECONDS:g} s") from None
     except Exception as e:
         raise HTTPException(502, f"agent run failed: {type(e).__name__}") from None
-    verification = None
-    if geomcheck and "stl" in res.files and res.state:
-        mesh = geomcheck.load_stl(res.files["stl"])
-        cad_volume = sum(b["volume"] for b in res.state["bodies"].values())
-        verification = {"watertight": mesh.is_watertight(), "stl_volume": round(mesh.volume(), 3),
-                        "cad_volume": cad_volume,
-                        "relative_volume_error": abs(mesh.volume() - cad_volume) / cad_volume if cad_volume else None}
     return {"run_id": res.run_id, "stop_reason": res.stop_reason, "state": res.state, "calls": res.calls,
-            "verification": verification,
+            "verification": _verify(res),
             "files": {fmt: f"/files/{Path(p).name}" for fmt, p in res.files.items()},
             "trace": res.spans}
 
