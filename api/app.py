@@ -16,6 +16,7 @@ except ImportError:
 OUT_DIR = ROOT / "out"
 app = FastAPI(title="cad-agent-mcp", description="Text-to-CAD agent over a typed MCP tool server.")
 LIMITER = anyio.CapacityLimiter(1)
+DESIGN_TIMEOUT_SECONDS = 600
 
 
 class DesignRequest(BaseModel):
@@ -35,7 +36,10 @@ async def design(req: DesignRequest):
         raise HTTPException(422, "each prompt must be at most 2000 characters")
     try:
         async with LIMITER:
-            res = await run_task(req.prompts, RunConfig(model=req.model, seed=req.seed))
+            with anyio.fail_after(DESIGN_TIMEOUT_SECONDS):
+                res = await run_task(req.prompts, RunConfig(model=req.model, seed=req.seed))
+    except TimeoutError:
+        raise HTTPException(504, f"agent run exceeded {DESIGN_TIMEOUT_SECONDS:g} s") from None
     except Exception as e:
         raise HTTPException(502, f"agent run failed: {type(e).__name__}") from None
     verification = None
