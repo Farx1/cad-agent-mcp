@@ -18,6 +18,7 @@ except ImportError:
     geomcheck = None
 
 OUT_DIR = ROOT / "out"
+TRACE_DIR = ROOT / "traces"
 app = FastAPI(title="cad-agent-mcp", description="Text-to-CAD agent over a typed MCP tool server.")
 LIMITER = anyio.CapacityLimiter(1)
 DESIGN_TIMEOUT_SECONDS = 600
@@ -63,6 +64,9 @@ def _prune(keep: str):
     for stem in stale:
         for f in runs.get(stem, []):
             f.unlink(missing_ok=True)
+    traces = [f for f in TRACE_DIR.glob("*.jsonl") if f.stem != keep]
+    for f in sorted(traces, key=lambda f: f.stat().st_mtime, reverse=True)[MAX_RUNS - 1:]:
+        f.unlink(missing_ok=True)
 
 
 @app.get("/health")
