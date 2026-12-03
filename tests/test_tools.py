@@ -47,6 +47,30 @@ def test_blind_hole_depth():
     assert m["volume"] == pytest.approx(40 * 40 * 20 - math.pi * 25 * 8, rel=1e-6)
 
 
+@pytest.mark.parametrize("op, params", [
+    ("hole", {"x": 50, "y": 30, "diameter": 10, "depth": 50}),
+    ("hole_grid", {"diameter": 6, "x": 10, "y": 10, "nx": 2, "ny": 2, "pitch_x": 20, "pitch_y": 20, "depth": 50}),
+    ("hole_circle", {"count": 4, "radius": 20, "diameter": 6, "cx": 50, "cy": 30, "depth": 50}),
+])
+def test_blind_hole_deeper_than_body_is_rejected(op, params):
+    s = Session()
+    ok(s.apply("box", {"length": 100, "width": 60, "height": 10}))
+    before = s.measure()
+    res = s.apply(op, params)
+    assert res["ok"] is False
+    assert "depth=50" in res["error"] and "height 10" in res["error"]
+    assert s.measure() == before
+
+
+def test_blind_hole_depth_equal_to_height_is_a_through_hole():
+    blind, through = Session(), Session()
+    for s in (blind, through):
+        ok(s.apply("box", {"length": 40, "width": 40, "height": 20}))
+    v = ok(blind.apply("hole", {"x": 20, "y": 20, "diameter": 10, "depth": 20}))["main"]["volume"]
+    assert v == pytest.approx(40 * 40 * 20 - math.pi * 25 * 20, rel=1e-6)
+    assert v == pytest.approx(ok(through.apply("hole", {"x": 20, "y": 20, "diameter": 10}))["main"]["volume"])
+
+
 def test_bolt_circle_on_flange():
     s = Session()
     ok(s.apply("cylinder", {"diameter": 100, "height": 10}))
