@@ -20,6 +20,11 @@ def isolated_out_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "OUT_DIR", tmp_path)
 
 
+@pytest.fixture(autouse=True)
+def isolated_trace_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "TRACE_DIR", tmp_path / "traces")
+
+
 @pytest.fixture
 def fake_run(tmp_path, monkeypatch):
     pytest.importorskip("geomcheck")
@@ -160,3 +165,51 @@ def test_design_prunes_rows_without_files(tmp_path, monkeypatch):
         assert c.post("/design", json={"prompts": ["x"]}).status_code == 200
     with closing(sqlite3.connect(tmp_path / "parts.db")) as db:
         assert [r[0] for r in db.execute("SELECT name FROM parts ORDER BY name")] == ["r2", "r3"]
+
+
+def _write_trace(trace_dir, name, stamp):
+    trace_dir.mkdir(exist_ok=True)
+    (trace_dir / name).write_text("{}")
+    os.utime(trace_dir / name, (stamp, stamp))
+
+
+def test_design_prunes_oldest_traces(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "MAX_RUNS", 2)
+    ids = iter(["r1", "r2", "r3"])
+
+    async def run_task(prompts, cfg):
+        run_id = next(ids)
+        _write_trace(tmp_path / "traces", f"{run_id}.jsonl", 1000 + int(run_id[1:]))
+        return SimpleNamespace(run_id=run_id, stop_reason="done", state=None, calls=[], files={}, spans=[])
+
+    monkeypatch.setattr(api, "run_task", run_task)
+    c = TestClient(api.app)
+    for _ in range(3):
+        assert c.post("/design", json={"prompts": ["x"]}).status_code == 200
+    assert sorted(p.name for p in (tmp_path / "traces").glob("*.jsonl")) == ["r2.jsonl", "r3.jsonl"]
+
+
+def test_design_prunes_failed_run_traces_and_spares_other_files(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "MAX_RUNS", 2)
+    _write_trace(tmp_path / "traces", "notes.txt", 1)
+    ids = iter(["f1", "r2", "r3"])
+
+    async def run_task(prompts, cfg):
+        run_id = next(ids)
+        _write_trace(tmp_path / "traces", f"{run_id}.jsonl", 1000 + int(run_id[1:]))
+        if run_id == "f1":
+            raise RuntimeError("boom")
+        return SimpleNamespace(run_id=run_id, stop_reason="done", state=None, calls=[], files={}, spans=[])
+
+    monkeypatch.setattr(api, "run_task", run_task)
+    c = TestClient(api.app)
+    assert c.post("/design", json={"prompts": ["x"]}).status_code == 502
+    assert c.post("/design", json={"prompts": ["x"]}).status_code == 200
+    assert c.post("/design", json={"prompts": ["x"]}).status_code == 200
+    assert sorted(p.name for p in (tmp_path / "traces").iterdir()) == ["notes.txt", "r2.jsonl", "r3.jsonl"]
+
+
+def test_design_without_trace_dir_still_succeeds(monkeypatch):
+    monkeypatch.setattr(api, "run_task", _instant)
+    assert not api.TRACE_DIR.exists()
+    assert TestClient(api.app).post("/design", json={"prompts": ["x"]}).status_code == 200
