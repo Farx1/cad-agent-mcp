@@ -13,6 +13,11 @@ from cadmcp import render
 from cadmcp.state import Session
 
 
+@pytest.fixture(autouse=True)
+def isolated_out_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "OUT_DIR", tmp_path)
+
+
 @pytest.fixture
 def fake_run(tmp_path, monkeypatch):
     pytest.importorskip("geomcheck")
@@ -98,7 +103,6 @@ def test_prompt_length_limit_is_a_model_constraint(fake_run):
 
 
 def test_design_prunes_oldest_runs(tmp_path, monkeypatch):
-    monkeypatch.setattr(api, "OUT_DIR", tmp_path)
     monkeypatch.setattr(api, "MAX_RUNS", 2)
     with closing(sqlite3.connect(tmp_path / "parts.db")) as db, db:
         db.execute("CREATE TABLE parts (name TEXT PRIMARY KEY, features TEXT NOT NULL)")
@@ -125,7 +129,6 @@ def test_design_prunes_oldest_runs(tmp_path, monkeypatch):
 
 
 def test_design_prunes_rows_without_files(tmp_path, monkeypatch):
-    monkeypatch.setattr(api, "OUT_DIR", tmp_path)
     monkeypatch.setattr(api, "MAX_RUNS", 2)
     with closing(sqlite3.connect(tmp_path / "parts.db")) as db, db:
         db.execute("CREATE TABLE parts (name TEXT PRIMARY KEY, features TEXT NOT NULL)")
