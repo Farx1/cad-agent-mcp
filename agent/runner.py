@@ -110,6 +110,8 @@ async def run_task(prompts: list[str], cfg: RunConfig, trace_dir: Path | None = 
                         options={"seed": cfg.seed, "temperature": cfg.temperature, "num_ctx": cfg.num_ctx}))
                 except ollama.ResponseError as e:
                     tracer.span("llm", cfg.model, (time.perf_counter() - t0) * 1000, ok=False, error=str(e)[:300])
+                    if e.status_code == 404:
+                        raise
                     messages.append({"role": "user", "content": f"Your last tool call could not be parsed ({e.error}). "
                                      "Call the tools with JSON arguments, one tool at a time."})
                     errors_in_row += 1

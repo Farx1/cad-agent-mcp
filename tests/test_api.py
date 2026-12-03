@@ -6,8 +6,10 @@ from types import SimpleNamespace
 import anyio
 import pytest
 from fastapi.testclient import TestClient
+from ollama import ResponseError
 
 from agent.runner import RunResult
+from agent.runner import run_task as real_run_task
 from api import app as api
 from cadmcp import render
 from cadmcp.state import Session
@@ -49,6 +51,18 @@ def test_design_timeout_returns_504(monkeypatch):
     r = TestClient(api.app).post("/design", json={"prompts": ["x"]})
     assert r.status_code == 504
     assert "exceeded" in r.json()["detail"]
+
+
+def test_design_unknown_model_returns_502(monkeypatch):
+    def chat_404(**_):
+        raise ResponseError('model "nope" not found, try pulling it first', 404)
+
+    async def wrapper(prompts, cfg):
+        return await real_run_task(prompts, cfg, trace_dir=None, chat=chat_404)
+
+    monkeypatch.setattr(api, "run_task", wrapper)
+    r = TestClient(api.app).post("/design", json={"prompts": ["x"]})
+    assert r.status_code == 502
 
 
 def test_design_after_timeout_acquires_lock(monkeypatch):

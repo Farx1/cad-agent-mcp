@@ -93,6 +93,19 @@ def test_unparsable_tool_call_is_fed_back_not_a_crash():
     assert run(lambda **_: (_ for _ in ()).throw(ResponseError("bad", 500)), retries=0).stop_reason == "error_no_retry"
 
 
+def test_model_not_found_is_raised_not_retried():
+    calls = []
+
+    def chat(**_):
+        calls.append(1)
+        raise ResponseError('model "nope" not found, try pulling it first', 404)
+
+    with pytest.raises(ExceptionGroup) as exc:
+        run(chat)
+    assert exc.group_contains(ResponseError)
+    assert len(calls) == 1
+
+
 def test_undo_removes_last_recorded_call():
     res = run(scripted(reply(BOX), reply(("hole", {"x": 50, "y": 30, "diameter": 6})), reply(("undo", {})), reply()))
     assert [c["name"] for c in res.calls] == ["box"]
