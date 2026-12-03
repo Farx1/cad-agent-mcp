@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 import sqlite3
@@ -10,12 +11,14 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from agent.runner import ROOT, RunConfig, run_task
+from agent.runner import ROOT, RunConfig, innermost_exception, run_task
 
 try:
     import geomcheck
 except ImportError:
     geomcheck = None
+
+logger = logging.getLogger(__name__)
 
 OUT_DIR = ROOT / "out"
 TRACE_DIR = ROOT / "traces"
@@ -84,7 +87,8 @@ async def design(req: DesignRequest):
     except TimeoutError:
         raise HTTPException(504, f"agent run exceeded {DESIGN_TIMEOUT_SECONDS:g} s") from None
     except Exception as e:
-        raise HTTPException(502, f"agent run failed: {type(e).__name__}") from None
+        logger.exception("agent run failed")
+        raise HTTPException(502, f"agent run failed: {type(innermost_exception(e)).__name__}") from None
     return {"run_id": res.run_id, "stop_reason": res.stop_reason, "state": res.state, "calls": res.calls,
             "verification": _verify(res),
             "files": {fmt: f"/files/{Path(p).name}" for fmt, p in res.files.items()},

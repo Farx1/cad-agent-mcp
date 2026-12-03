@@ -61,6 +61,12 @@ def ollama_chat(**kwargs):
     return _OLLAMA.chat(**kwargs)
 
 
+def innermost_exception(e: BaseException) -> BaseException:
+    while isinstance(e, BaseExceptionGroup):
+        e = e.exceptions[0]
+    return e
+
+
 def _tool_schema(t) -> dict:
     return {"type": "function", "function": {"name": t.name, "description": t.description or "",
                                              "parameters": t.input_schema}}
