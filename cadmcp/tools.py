@@ -161,6 +161,9 @@ def _drill(bodies, p: HoleSize, pts):
             if dist < p.d - 1e-6:
                 raise ToolError(f"holes d={p.d:g} at ({ax:g}, {ay:g}) and ({bx:g}, {by:g}) overlap: "
                                 f"centre distance {dist:g} < diameter")
+    if p.depth is not None and p.depth > bb.zlen + 1e-6:
+        raise ToolError(f"hole depth={p.depth:g} exceeds body height {bb.zlen:g}; "
+                        "use a through hole (omit depth) or reduce depth")
     zmid = bb.zmax - 1e-3 if p.depth is not None else bb.zmin + 1e-3
     solid = wp.val()
     for x, y in pts:
