@@ -222,6 +222,10 @@ def boolean(bodies, p: Boolean):
     result = a.union(b) if p.op == "union" else a.cut(b)
     if p.op == "difference" and abs(result.val().Volume() - a.val().Volume()) < 1e-6:
         raise ToolError(f"body {p.tool!r} does not overlap {p.target!r}; difference would change nothing")
+    solids = len(result.val().Solids())
+    if solids > 1:
+        raise ToolError(f"boolean {p.op} would leave body {p.target!r} as {solids} disjoint solids; "
+                        "place the bodies so they touch or overlap")
     rest = {k: v for k, v in bodies.items() if k != p.tool}
     return {**rest, p.target: result}
 
