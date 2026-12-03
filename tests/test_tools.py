@@ -122,6 +122,25 @@ def test_boolean_union_and_difference():
     assert m["cylindrical_faces"] == 1
 
 
+def test_boolean_union_of_disjoint_bodies_is_rejected():
+    s = Session()
+    ok(s.apply("box", {"length": 10, "width": 10, "height": 10}))
+    ok(s.apply("box", {"length": 10, "width": 10, "height": 10, "x": 100, "body": "b2"}))
+    features, bodies = list(s.features), dict(s.bodies)
+    res = s.apply("boolean", {"op": "union", "tool": "b2"})
+    assert res["ok"] is False and "solids" in res["error"], res
+    assert s.features == features and s.bodies == bodies
+
+
+def test_boolean_difference_splitting_body_is_rejected():
+    s = plate()
+    ok(s.apply("box", {"length": 10, "width": 100, "height": 20, "x": 45, "y": -20, "z": -5, "body": "cut"}))
+    features, bodies = list(s.features), dict(s.bodies)
+    res = s.apply("boolean", {"op": "difference", "tool": "cut"})
+    assert res["ok"] is False and "solids" in res["error"], res
+    assert s.features == features and s.bodies == bodies
+
+
 @pytest.mark.parametrize("op, params, expected", [
     ("box", {"length": -5, "width": 10, "height": 10}, "length"),
     ("box", {"length": 3000, "width": 10, "height": 10}, "length"),
