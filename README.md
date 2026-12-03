@@ -197,6 +197,7 @@ The server runs with `python -m cadmcp.server` (stdio) or `--http` (streamable H
 **Docker:** `docker compose up --build`, then
 `curl -X POST localhost:8080/design -H "Content-Type: application/json" -d '{"prompts": ["A 40 mm cube with a 10 mm through hole"]}'`.
 Ollama stays on the host for GPU access.
+`CAD_MAX_RUNS` (default 100) sets the maximum number of runs kept in `out/`. The next `POST /design` deletes the oldest `out/<run_id>.*` files and their `parts.db` rows.
 
 ## Limitations
 
