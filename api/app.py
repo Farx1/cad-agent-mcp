@@ -1,4 +1,7 @@
+import os
 import re
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 from typing import Annotated
 
@@ -18,6 +21,7 @@ OUT_DIR = ROOT / "out"
 app = FastAPI(title="cad-agent-mcp", description="Text-to-CAD agent over a typed MCP tool server.")
 LIMITER = anyio.CapacityLimiter(1)
 DESIGN_TIMEOUT_SECONDS = 600
+MAX_RUNS = max(1, int(os.environ.get("CAD_MAX_RUNS", "100")))
 
 
 Prompt = Annotated[str, Field(max_length=2000)]
@@ -42,6 +46,23 @@ class DesignRequest(BaseModel):
     seed: int = Field(0, ge=0, le=2**31 - 1)
 
 
+def _prune(keep: str):
+    runs: dict[str, list[Path]] = {}
+    for f in OUT_DIR.glob("*"):
+        if f.suffix in (".step", ".stl", ".png") and f.stem != keep.lower():
+            runs.setdefault(f.stem, []).append(f)
+    stale = sorted(runs, key=lambda stem: max(f.stat().st_mtime for f in runs[stem]), reverse=True)[MAX_RUNS - 1:]
+    for stem in stale:
+        for f in runs[stem]:
+            f.unlink(missing_ok=True)
+    if stale and (OUT_DIR / "parts.db").is_file():
+        with closing(sqlite3.connect(OUT_DIR / "parts.db")) as db, db:
+            try:
+                db.executemany("DELETE FROM parts WHERE name = ?", [(stem,) for stem in stale])
+            except sqlite3.OperationalError:
+                pass
+
+
 @app.get("/health")
 def health():
     return {"ok": True, "geomcheck": geomcheck is not None}
@@ -53,6 +74,7 @@ async def design(req: DesignRequest):
         async with LIMITER:
             with anyio.fail_after(DESIGN_TIMEOUT_SECONDS):
                 res = await run_task(req.prompts, RunConfig(model=req.model, seed=req.seed))
+            _prune(res.run_id)
     except TimeoutError:
         raise HTTPException(504, f"agent run exceeded {DESIGN_TIMEOUT_SECONDS:g} s") from None
     except Exception as e:
