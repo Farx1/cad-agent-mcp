@@ -155,6 +155,12 @@ def _drill(bodies, p: HoleSize, pts):
         if x - r < bb.xmin - 1e-6 or x + r > bb.xmax + 1e-6 or y - r < bb.ymin - 1e-6 or y + r > bb.ymax + 1e-6:
             raise ToolError(f"hole d={p.d:g} at ({x:g}, {y:g}) is outside the part footprint "
                             f"x=[{bb.xmin:g}, {bb.xmax:g}], y=[{bb.ymin:g}, {bb.ymax:g}]")
+    for i, (ax, ay) in enumerate(pts):
+        for bx, by in pts[i + 1:]:
+            dist = math.dist((ax, ay), (bx, by))
+            if dist < p.d - 1e-6:
+                raise ToolError(f"holes d={p.d:g} at ({ax:g}, {ay:g}) and ({bx:g}, {by:g}) overlap: "
+                                f"centre distance {dist:g} < diameter")
     zmid = bb.zmax - 1e-3 if p.depth is not None else bb.zmin + 1e-3
     solid = wp.val()
     for x, y in pts:

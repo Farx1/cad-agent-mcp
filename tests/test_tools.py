@@ -54,6 +54,21 @@ def test_bolt_circle_on_flange():
     assert m["cylindrical_faces"] == 1 + 6
 
 
+def test_overlapping_grid_holes_are_rejected_and_state_unchanged():
+    s = plate()
+    before = s.measure()
+    res = s.apply("hole_grid", {"diameter": 6, "x": 10, "y": 10, "nx": 2, "ny": 1, "pitch_x": 5})
+    assert res["ok"] is False
+    assert "(10, 10)" in res["error"] and "(15, 10)" in res["error"]
+    assert s.measure() == before
+
+
+def test_overlapping_bolt_circle_holes_are_rejected():
+    res = plate().apply("hole_circle", {"count": 12, "radius": 5, "diameter": 6, "cx": 50, "cy": 30})
+    assert res["ok"] is False
+    assert "overlap" in res["error"]
+
+
 @pytest.mark.parametrize("x, y, d, accepted", [(7, 7, 4, False), (8.5, 0, 6, False), (0, 0, 4, True)])
 def test_hole_must_stay_inside_cylinder_wall(x, y, d, accepted):
     s = Session()
