@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# Tests + lint with the project's venv. Output: "OK <n> | ruff clean" or "FAIL" + failing lines.
-# Usage: bash scripts/run_tests.sh [path]
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-# The venv lives at the main checkout root; a git worktree shares it.
 MAIN="$(cd "$ROOT" && cd "$(git rev-parse --git-common-dir)/.." 2>/dev/null && pwd)"
 PY=""
 for cand in "$ROOT/.venv/Scripts/python.exe" "$ROOT/.venv/bin/python" "$MAIN/.venv/Scripts/python.exe" "$MAIN/.venv/bin/python"; do

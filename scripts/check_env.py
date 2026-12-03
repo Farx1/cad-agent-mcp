@@ -108,8 +108,8 @@ def msvc_env():
              Path(r"C:\Program Files (x86)\Microsoft Visual Studio")]
     clean = {**os.environ, "PATH": os.environ.get("PATH", "").replace('"', "")}
     for vcvars in (v for root in roots for v in root.glob("*/*/VC/Auxiliary/Build/vcvars64.bat")):
-        out = subprocess.run(f'"{vcvars}" >nul && set', shell=True, capture_output=True, text=True,
-                             env=clean).stdout
+        out = subprocess.run(["cmd.exe", "/d", "/c", "call", str(vcvars), ">nul", "&&", "set"],
+                             capture_output=True, text=True, env=clean).stdout
         env = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
         path = next((v for k, v in env.items() if k.upper() == "PATH"), "")
         if shutil.which("cl", path=path):
