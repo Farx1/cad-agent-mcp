@@ -1,3 +1,4 @@
+import logging
 import os
 import sqlite3
 from contextlib import closing
@@ -63,6 +64,22 @@ def test_design_unknown_model_returns_502(monkeypatch):
     monkeypatch.setattr(api, "run_task", wrapper)
     r = TestClient(api.app).post("/design", json={"prompts": ["x"]})
     assert r.status_code == 502
+
+
+def test_design_502_names_innermost_exception_and_logs(monkeypatch, caplog):
+    def chat_404(**_):
+        raise ResponseError('model "nope" not found, try pulling it first', 404)
+
+    async def wrapper(prompts, cfg):
+        return await real_run_task(prompts, cfg, trace_dir=None, chat=chat_404)
+
+    monkeypatch.setattr(api, "run_task", wrapper)
+    with caplog.at_level(logging.ERROR):
+        r = TestClient(api.app).post("/design", json={"prompts": ["x"]})
+    assert r.status_code == 502
+    assert r.json()["detail"] == "agent run failed: ResponseError"
+    assert "nope" not in r.text
+    assert any(rec.levelno == logging.ERROR and rec.exc_info for rec in caplog.records)
 
 
 def test_design_after_timeout_acquires_lock(monkeypatch):

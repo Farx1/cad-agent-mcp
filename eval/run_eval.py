@@ -9,7 +9,7 @@ import anyio
 import yaml
 
 from agent.memory import Memory
-from agent.runner import RunConfig, run_task
+from agent.runner import RunConfig, innermost_exception, run_task
 from eval.checks import build_reference, check
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -36,12 +36,6 @@ def summarize(spans: list[dict]) -> dict:
 
 def sampling_seed(task_id: str, seed: int) -> int:
     return int(hashlib.sha256(f"{task_id}:{seed}".encode()).hexdigest()[:8], 16)
-
-
-def innermost_exception(e: BaseException) -> BaseException:
-    while isinstance(e, BaseExceptionGroup):
-        e = e.exceptions[0]
-    return e
 
 
 def main():
