@@ -51,16 +51,18 @@ def _prune(keep: str):
     for f in OUT_DIR.glob("*"):
         if f.suffix in (".step", ".stl", ".png") and f.stem != keep.lower():
             runs.setdefault(f.stem, []).append(f)
-    stale = sorted(runs, key=lambda stem: max(f.stat().st_mtime for f in runs[stem]), reverse=True)[MAX_RUNS - 1:]
-    for stem in stale:
-        for f in runs[stem]:
-            f.unlink(missing_ok=True)
-    if stale and (OUT_DIR / "parts.db").is_file():
+    stale = set(sorted(runs, key=lambda stem: max(f.stat().st_mtime for f in runs[stem]), reverse=True)[MAX_RUNS - 1:])
+    if (OUT_DIR / "parts.db").is_file():
         with closing(sqlite3.connect(OUT_DIR / "parts.db")) as db, db:
             try:
+                names = [r[0] for r in db.execute("SELECT name FROM parts WHERE name != ? ORDER BY rowid DESC", (keep.lower(),))]
+                stale.update(names[MAX_RUNS - 1:])
                 db.executemany("DELETE FROM parts WHERE name = ?", [(stem,) for stem in stale])
             except sqlite3.OperationalError:
                 pass
+    for stem in stale:
+        for f in runs.get(stem, []):
+            f.unlink(missing_ok=True)
 
 
 @app.get("/health")

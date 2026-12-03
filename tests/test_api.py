@@ -122,3 +122,24 @@ def test_design_prunes_oldest_runs(tmp_path, monkeypatch):
     assert c.get("/files/r3.stl").status_code == 200
     with closing(sqlite3.connect(tmp_path / "parts.db")) as db:
         assert [r[0] for r in db.execute("SELECT name FROM parts ORDER BY name")] == ["r2", "r3"]
+
+
+def test_design_prunes_rows_without_files(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "OUT_DIR", tmp_path)
+    monkeypatch.setattr(api, "MAX_RUNS", 2)
+    with closing(sqlite3.connect(tmp_path / "parts.db")) as db, db:
+        db.execute("CREATE TABLE parts (name TEXT PRIMARY KEY, features TEXT NOT NULL)")
+    ids = iter(["r1", "r2", "r3"])
+
+    async def run_task(prompts, cfg):
+        run_id = next(ids)
+        with closing(sqlite3.connect(tmp_path / "parts.db")) as db, db:
+            db.execute("INSERT INTO parts VALUES (?, '[]')", (run_id,))
+        return SimpleNamespace(run_id=run_id, stop_reason="done", state=None, calls=[], files={}, spans=[])
+
+    monkeypatch.setattr(api, "run_task", run_task)
+    c = TestClient(api.app)
+    for _ in range(3):
+        assert c.post("/design", json={"prompts": ["x"]}).status_code == 200
+    with closing(sqlite3.connect(tmp_path / "parts.db")) as db:
+        assert [r[0] for r in db.execute("SELECT name FROM parts ORDER BY name")] == ["r2", "r3"]
