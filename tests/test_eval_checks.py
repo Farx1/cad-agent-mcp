@@ -61,3 +61,14 @@ def test_translated_part_still_passes(tmp_path):
              ["hole_grid", {"x": -40, "y": -20, "nx": 2, "ny": 2, "pitch_x": 80, "pitch_y": 40, "thread": "M6"}]]
     state, files = _agent_part(moved, tmp_path)
     assert check(state, files, build_reference(REF))["success"]
+
+
+def test_unreadable_stl_counts_as_watertight_failure(tmp_path):
+    state, files = _agent_part(REF, tmp_path)
+    bad = tmp_path / "bad.stl"
+    bad.write_bytes(b"")
+    c = check(state, {**files, "stl": str(bad)}, build_reference(REF))
+    assert c["watertight"] is False
+    assert c["cross_check"] is None
+    assert c["failure"] == "watertight"
+    assert not c["success"]
