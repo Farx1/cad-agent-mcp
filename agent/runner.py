@@ -87,6 +87,7 @@ async def run_task(prompts: list[str], cfg: RunConfig, trace_dir: Path | None = 
     tracer = Tracer(trace_dir / f"{run_id}.jsonl" if trace_dir else None, run_id)
     server = server or StdioServerParameters(command=sys.executable, args=["-m", "cadmcp.server"], cwd=str(ROOT))
     result = RunResult(run_id, "done", None)
+    error_stop = "too_many_errors" if cfg.retries else "error_no_retry"
 
     async with Client(server) as client:
         tools = [_tool_schema(t) for t in (await client.list_tools()).tools if t.name in LLM_TOOLS]
@@ -122,7 +123,7 @@ async def run_task(prompts: list[str], cfg: RunConfig, trace_dir: Path | None = 
                                      "Call the tools with JSON arguments, one tool at a time."})
                     errors_in_row += 1
                     if errors_in_row > cfg.retries:
-                        result.stop_reason = "too_many_errors" if cfg.retries else "error_no_retry"
+                        result.stop_reason = error_stop
                         break
                     continue
                 tracer.span("llm", cfg.model, (time.perf_counter() - t0) * 1000,
@@ -166,7 +167,7 @@ async def run_task(prompts: list[str], cfg: RunConfig, trace_dir: Path | None = 
                     if history[-3:] == [(sig, False)] * 3:
                         result.stop_reason = "loop"
                     elif errors_in_row > cfg.retries:
-                        result.stop_reason = "too_many_errors" if cfg.retries else "error_no_retry"
+                        result.stop_reason = error_stop
                     if result.stop_reason != "done":
                         break
                 if result.stop_reason != "done":
