@@ -130,6 +130,18 @@ def test_design_unreadable_stl_gives_null_verification(fake_run, monkeypatch):
     assert r.json()["verification"] is None
 
 
+def test_design_unreadable_stl_logs_warning_with_exc_info(fake_run, monkeypatch, caplog):
+    def broken(path):
+        raise RuntimeError("bad stl")
+
+    monkeypatch.setattr(api.geomcheck, "load_stl", broken)
+    with caplog.at_level(logging.WARNING):
+        r = TestClient(api.app).post("/design", json={"prompts": ["a cube"]})
+    assert r.status_code == 200
+    assert r.json()["verification"] is None
+    assert any(rec.levelno >= logging.WARNING and rec.exc_info for rec in caplog.records)
+
+
 def test_prompt_length_limit_is_a_model_constraint(fake_run):
     c = TestClient(api.app)
     assert c.post("/design", json={"prompts": ["x" * 2000]}).status_code == 200
