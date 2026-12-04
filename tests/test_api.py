@@ -1,3 +1,4 @@
+import importlib
 import logging
 import os
 import sqlite3
@@ -260,3 +261,22 @@ def test_design_without_trace_dir_still_succeeds(monkeypatch):
     monkeypatch.setattr(api, "run_task", _instant)
     assert not api.TRACE_DIR.exists()
     assert TestClient(api.app).post("/design", json={"prompts": ["x"]}).status_code == 200
+
+
+def test_max_runs_read_from_environment(monkeypatch):
+    try:
+        monkeypatch.setenv("CAD_MAX_RUNS", "5")
+        importlib.reload(api)
+        assert api.MAX_RUNS == 5
+        monkeypatch.delenv("CAD_MAX_RUNS")
+        importlib.reload(api)
+        assert api.MAX_RUNS == 100
+        monkeypatch.setenv("CAD_MAX_RUNS", "0")
+        importlib.reload(api)
+        assert api.MAX_RUNS == 1
+        monkeypatch.setenv("CAD_MAX_RUNS", "abc")
+        with pytest.raises(ValueError, match="CAD_MAX_RUNS"):
+            importlib.reload(api)
+    finally:
+        monkeypatch.undo()
+        importlib.reload(api)

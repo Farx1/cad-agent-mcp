@@ -25,7 +25,17 @@ TRACE_DIR = ROOT / "traces"
 app = FastAPI(title="cad-agent-mcp", description="Text-to-CAD agent over a typed MCP tool server.")
 LIMITER = anyio.CapacityLimiter(1)
 DESIGN_TIMEOUT_SECONDS = 600
-MAX_RUNS = max(1, int(os.environ.get("CAD_MAX_RUNS", "100")))
+
+
+def _read_max_runs() -> int:
+    raw = os.environ.get("CAD_MAX_RUNS", "100")
+    try:
+        return max(1, int(raw))
+    except ValueError:
+        raise ValueError(f"CAD_MAX_RUNS must be an integer, got {raw!r}") from None
+
+
+MAX_RUNS = _read_max_runs()
 
 
 Prompt = Annotated[str, Field(min_length=1, max_length=2000, pattern=r"\S")]
