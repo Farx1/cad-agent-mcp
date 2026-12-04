@@ -38,6 +38,18 @@ def sampling_seed(task_id: str, seed: int) -> int:
     return int(hashlib.sha256(f"{task_id}:{seed}".encode()).hexdigest()[:8], 16)
 
 
+def read_runs(path: Path) -> list[dict]:
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--configs", nargs="+", default=list(CONFIGS), choices=list(CONFIGS))
@@ -55,8 +67,11 @@ def main():
     args.out.parent.mkdir(parents=True, exist_ok=True)
     done = set()
     if args.out.exists():
-        done = {(r["config"], r["task"], r["seed"]) for r in map(json.loads, args.out.read_text().splitlines())
-                if r["failure"] != "crash"}
+        done = {(r["config"], r["task"], r["seed"]) for r in read_runs(args.out) if r["failure"] != "crash"}
+        raw = args.out.read_bytes()
+        if raw and not raw.endswith(b"\n"):
+            with args.out.open("a", encoding="utf-8") as f:
+                f.write("\n")
     memory = Memory(args.out.parent / "memory_bank.jsonl")
     references = {t["id"]: build_reference(t["reference"]) for t in tasks}
     family = {t["id"]: frozenset(u["id"] for u in all_tasks if u.get("family", u["id"]) == t.get("family", t["id"]))

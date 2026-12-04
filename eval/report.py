@@ -1,5 +1,4 @@
 import argparse
-import json
 import statistics as st
 from collections import Counter
 from pathlib import Path
@@ -8,7 +7,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from eval.checks import ORDER
-from eval.run_eval import BASELINE, CONFIGS
+from eval.run_eval import BASELINE, CONFIGS, read_runs
 
 RESULTS = Path(__file__).resolve().parent.parent / "results"
 LEVELS = ["easy", "medium", "hard"]
@@ -154,7 +153,7 @@ def main():
     ap.add_argument("--runs", type=Path, default=RESULTS / "runs.jsonl")
     ap.add_argument("--name", default="REPORT", help="output file stem: <name>.md and <name>_success_by_level.png")
     args = ap.parse_args()
-    rows = [json.loads(line) for line in args.runs.read_text(encoding="utf-8").splitlines() if line.strip()]
+    rows = read_runs(args.runs)
     if not any(r["config"] in CONFIGS for r in rows):
         raise SystemExit(f"no runs in {args.runs}")
     report = build(rows, args.runs.parent, f"results/{args.runs.name}", chart_name=f"{args.name}_success_by_level.png")
