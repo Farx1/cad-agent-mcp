@@ -136,6 +136,9 @@ async def run_task(prompts: list[str], cfg: RunConfig, trace_dir: Path | None = 
                     t0 = time.perf_counter()
                     if name not in LLM_TOOLS:
                         out = {"ok": False, "error": f"unknown tool {name!r}; available: {sorted(LLM_TOOLS)}"}
+                    elif name == "undo" and history and not history[-1][1]:
+                        out = {"ok": False, "error": "undo refused: the previous tool call failed and changed nothing; "
+                               "fix its arguments and retry instead"}
                     else:
                         try:
                             out = await _call(client, name, args, cfg.tool_timeout_s)
