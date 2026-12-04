@@ -98,9 +98,8 @@ def build(all_rows: list[dict], out_dir: Path, source: str = "results/runs.jsonl
     lines += ["", f"Crashes: {len(ever)} runs crashed at least once; {len(ever) - final} succeeded when retried on resume "
               f"and {final} count as failures. `{source}` keeps every attempt ({len(all_rows)} lines); "
               "this report uses the final attempt of each run."]
-    lines += ["", "## Stop reasons", "", "| Config | " + " | ".join(
-        sorted({r['stop_reason'].split(':')[0] for r in rows})) + " |"]
     reasons = sorted({r["stop_reason"].split(":")[0] for r in rows})
+    lines += ["", "## Stop reasons", "", "| Config | " + " | ".join(reasons) + " |"]
     lines.append("|---|" + "---|" * len(reasons))
     for c in configs:
         cnt = Counter(r["stop_reason"].split(":")[0] for r in by[c])
