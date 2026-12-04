@@ -17,6 +17,11 @@ def report(name, ok, detail="", required=True):
     print(f"[{tag}] {name}: {detail}")
 
 
+def last_line(text, default):
+    lines = text.strip().splitlines()
+    return lines[-1] if lines else default
+
+
 def check_cadquery():
     try:
         import cadquery as cq
@@ -121,8 +126,11 @@ def check_cpp():
     if not shutil.which("cmake"):
         report("cmake", False, "not on PATH")
         return
-    version = subprocess.run(["cmake", "--version"], capture_output=True, text=True).stdout.splitlines()[0]
-    report("cmake", True, version)
+    probe = subprocess.run(["cmake", "--version"], capture_output=True, text=True)
+    if probe.returncode != 0 or not probe.stdout.strip():
+        report("cmake", False, last_line(probe.stdout + probe.stderr, "cmake --version failed with no output"))
+        return
+    report("cmake", True, probe.stdout.splitlines()[0])
 
     import pybind11
 
@@ -143,7 +151,7 @@ def check_cpp():
         for cmd in steps:
             p = subprocess.run(cmd, capture_output=True, text=True, env=env)
             if p.returncode != 0:
-                report("pybind11 hello build", False, (p.stdout + p.stderr).strip().splitlines()[-1])
+                report("pybind11 hello build", False, last_line(p.stdout + p.stderr, "build step failed with no output"))
                 return
         module = next((m for pattern in ("hello*.pyd", "hello*.so") for m in build.rglob(pattern)), None)
         if module is None:
