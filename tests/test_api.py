@@ -150,6 +150,24 @@ def test_prompt_length_limit_is_a_model_constraint(fake_run):
     assert "prompts" in r.json()["detail"][0]["loc"]
 
 
+def test_blank_prompt_is_rejected_before_run_task(fake_run, monkeypatch):
+    calls = []
+
+    async def run_task(prompts, config):
+        calls.append(prompts)
+        return fake_run
+
+    monkeypatch.setattr(api, "run_task", run_task)
+    c = TestClient(api.app)
+    for blank in ("", "   "):
+        r = c.post("/design", json={"prompts": [blank]})
+        assert r.status_code == 422
+        assert "prompts" in r.json()["detail"][0]["loc"]
+    assert calls == []
+    assert c.post("/design", json={"prompts": ["a cube"]}).status_code == 200
+    assert calls == [["a cube"]]
+
+
 def test_design_prunes_oldest_runs(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "MAX_RUNS", 2)
     with closing(sqlite3.connect(tmp_path / "parts.db")) as db, db:
