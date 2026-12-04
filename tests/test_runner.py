@@ -1,7 +1,11 @@
+import sys
+from types import SimpleNamespace
+
 import anyio
 import pytest
 from ollama import ChatResponse, Message, ResponseError
 
+from agent import runner
 from agent.runner import RunConfig, run_task
 from cadmcp import server
 from cadmcp.state import Session
@@ -129,3 +133,24 @@ def test_repeated_refused_undo_is_a_loop():
     res = run(scripted(reply(BOX), reply(BAD), reply(("undo", {})), reply(("undo", {})), reply(("undo", {})), reply()),
               retries=5)
     assert res.stop_reason == "loop"
+
+
+def stub_main(monkeypatch, stop_reason):
+    async def fake_run_task(*_, **__):
+        return SimpleNamespace(run_id="r1", stop_reason=stop_reason, state=None, files={}, spans=[])
+
+    monkeypatch.setattr(sys, "argv", ["runner", "plate"])
+    monkeypatch.setattr(runner, "run_task", fake_run_task)
+
+
+@pytest.mark.parametrize("stop_reason", ["loop", "too_many_errors", "max_steps", "finalize_error: TimeoutError"])
+def test_main_exits_1_when_run_is_blocked(monkeypatch, stop_reason):
+    stub_main(monkeypatch, stop_reason)
+    with pytest.raises(SystemExit) as e:
+        runner.main()
+    assert e.value.code == 1
+
+
+def test_main_returns_normally_when_done(monkeypatch):
+    stub_main(monkeypatch, "done")
+    runner.main()
