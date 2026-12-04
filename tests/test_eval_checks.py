@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import cadquery as cq
 import pytest
 import yaml
 
@@ -54,6 +55,15 @@ def test_near_misses_fail_with_the_right_category(ops, failure, tmp_path):
     state, files = _agent_part(ops, tmp_path)
     c = check(state, files, build_reference(REF))
     assert not c["success"] and c["failure"] == failure, c
+
+
+def test_zero_volume_step_skips_cross_check(tmp_path, monkeypatch):
+    state, files = _agent_part(REF, tmp_path)
+    reference = build_reference(REF)
+    monkeypatch.setattr(cq.Shape, "Volume", lambda self: 0.0)
+    c = check(state, files, reference)
+    assert c["cross_check"] is None
+    assert c["cross_check_error"] is None
 
 
 def test_translated_part_still_passes(tmp_path):
