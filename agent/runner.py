@@ -206,6 +206,8 @@ def main():
     for n, b in (res.state or {}).get("bodies", {}).items():
         print(f"  body {n}: volume {b['volume']} mm3, bbox {b['bbox_size']}, {b['cylindrical_faces']} cylindrical faces")
     print(f"  files: {res.files}\n  trace: traces/{res.run_id}.jsonl")
+    if res.stop_reason != "done":
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
