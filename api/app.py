@@ -46,10 +46,11 @@ def _verify(res):
         return None
     try:
         mesh = geomcheck.load_stl(res.files["stl"])
+        stl_volume = mesh.volume()
         cad_volume = sum(b["volume"] for b in res.state["bodies"].values())
-        return {"watertight": mesh.is_watertight(), "stl_volume": round(mesh.volume(), 3),
+        return {"watertight": mesh.is_watertight(), "stl_volume": round(stl_volume, 3),
                 "cad_volume": cad_volume,
-                "relative_volume_error": abs(mesh.volume() - cad_volume) / cad_volume if cad_volume else None}
+                "relative_volume_error": abs(stl_volume - cad_volume) / cad_volume if cad_volume else None}
     except Exception:
         logger.warning("geomcheck verification failed", exc_info=True)
         return None
