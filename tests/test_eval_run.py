@@ -1,9 +1,12 @@
+import json
 import sys
 from pathlib import Path
 
 import pytest
 import yaml
 
+from agent.memory import Memory
+from agent.runner import RunResult
 from eval import run_eval
 
 TASKS = yaml.safe_load((Path(run_eval.ROOT) / "eval" / "tasks.yaml").read_text(encoding="utf-8"))
@@ -37,3 +40,29 @@ def test_valid_filter_selects_same_tasks(monkeypatch, tmp_path, pick):
     key = TASKS[0][pick]
     expected = [t["reference"] for t in TASKS if t[pick] == key]
     assert run_main(monkeypatch, tmp_path, key) == expected
+
+
+def test_memory_failure_keeps_successful_baseline_row(tmp_path, monkeypatch):
+    out = tmp_path / "runs.jsonl"
+
+    async def fake_run_task(prompts, cfg):
+        return RunResult(run_id="r1", stop_reason="done", state={})
+
+    def failing_add(self, task_id, request, calls):
+        raise RuntimeError("embed down")
+
+    monkeypatch.setattr(run_eval, "run_task", fake_run_task)
+    monkeypatch.setattr(run_eval, "build_reference", lambda spec: None)
+    monkeypatch.setattr(run_eval, "check", lambda state, files, reference: {"success": True, "failure": None})
+    monkeypatch.setattr(Memory, "add", failing_add)
+    monkeypatch.setattr(
+        sys, "argv",
+        ["run_eval", "--configs", run_eval.BASELINE, "--seeds", "1", "--tasks", "e01-plate", "--out", str(out)],
+    )
+
+    with pytest.raises(RuntimeError, match="embed down"):
+        run_eval.main()
+
+    row = json.loads(out.read_text().splitlines()[-1])
+    assert row["success"] is True
+    assert row["failure"] is None

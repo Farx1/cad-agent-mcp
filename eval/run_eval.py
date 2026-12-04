@@ -76,8 +76,6 @@ def main():
                     agent_s = time.perf_counter() - t0
                     row = {"run_id": res.run_id, "stop_reason": res.stop_reason, "agent_s": round(agent_s, 2),
                            **summarize(res.spans), **check(res.state, res.files, references[t["id"]])}
-                    if name == BASELINE and row["success"]:
-                        memory.add(t["id"], " ".join(t["prompts"]), res.calls)
                 except Exception as e:
                     e = innermost_exception(e)
                     row = {"run_id": None, "stop_reason": f"crash: {type(e).__name__}: {str(e)[:200]}", "success": False,
@@ -89,6 +87,8 @@ def main():
                     f.write(json.dumps(row) + "\n")
                 print(f"{name:22} seed {seed} {t['id']:24} {'PASS' if row['success'] else 'FAIL ' + str(row['failure']):18}"
                       f" {row['stop_reason']:16} {row['wall_s']:6.1f} s", flush=True)
+                if name == BASELINE and row["success"]:
+                    memory.add(t["id"], " ".join(t["prompts"]), res.calls)
 
 
 if __name__ == "__main__":
