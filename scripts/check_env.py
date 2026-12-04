@@ -132,7 +132,7 @@ def check_cpp():
         (src / "CMakeLists.txt").write_text(HELLO_CMAKE)
         env = msvc_env() if sys.platform == "win32" else None
         if sys.platform == "win32" and env is None:
-            report("pybind11 hello build (MSVC)", False,
+            report("pybind11 hello build", False,
                    "no working vcvars64.bat + cl.exe: install VS Build Tools 2022, workload 'Desktop development with C++'")
             return
         steps = [
@@ -143,16 +143,16 @@ def check_cpp():
         for cmd in steps:
             p = subprocess.run(cmd, capture_output=True, text=True, env=env)
             if p.returncode != 0:
-                report("pybind11 hello build (MSVC)", False, (p.stdout + p.stderr).strip().splitlines()[-1])
+                report("pybind11 hello build", False, (p.stdout + p.stderr).strip().splitlines()[-1])
                 return
-        pyd = next(build.rglob("hello*.pyd"), None)
-        if pyd is None:
-            report("pybind11 hello build (MSVC)", False, "no .pyd produced")
+        module = next((m for pattern in ("hello*.pyd", "hello*.so") for m in build.rglob(pattern)), None)
+        if module is None:
+            report("pybind11 hello build", False, "no hello module (.pyd or .so) produced")
             return
         p = subprocess.run([sys.executable, "-c", "import hello; print(hello.add(2, 3))"],
-                           cwd=pyd.parent, capture_output=True, text=True)
+                           cwd=module.parent, capture_output=True, text=True)
         out = p.stdout.strip()
-        report("pybind11 hello build (MSVC)", out == "5", f"hello.add(2, 3) = {out or p.stderr.strip()}")
+        report("pybind11 hello build", out == "5", f"hello.add(2, 3) = {out or p.stderr.strip()}")
 
 
 if __name__ == "__main__":
