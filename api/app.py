@@ -28,7 +28,7 @@ DESIGN_TIMEOUT_SECONDS = 600
 MAX_RUNS = max(1, int(os.environ.get("CAD_MAX_RUNS", "100")))
 
 
-Prompt = Annotated[str, Field(max_length=2000)]
+Prompt = Annotated[str, Field(min_length=1, max_length=2000, pattern=r"\S")]
 
 
 def _verify(res):
