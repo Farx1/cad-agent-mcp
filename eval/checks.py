@@ -64,10 +64,15 @@ def check(state: dict | None, files: dict, reference: cq.Shape) -> dict:
         except Exception:
             c["shape"] = False
         if geomcheck and "stl" in files:
-            mesh = geomcheck.load_stl(files["stl"])
-            c["watertight"] = mesh.is_watertight()
-            c["cross_check_error"] = abs(mesh.volume() - shape.Volume()) / shape.Volume()
-            c["cross_check"] = c["cross_check_error"] < 1e-3
+            try:
+                mesh = geomcheck.load_stl(files["stl"])
+                c["watertight"] = mesh.is_watertight()
+                c["cross_check_error"] = abs(mesh.volume() - shape.Volume()) / shape.Volume()
+                c["cross_check"] = c["cross_check_error"] < 1e-3
+            except RuntimeError:
+                c["watertight"] = False
+                c["cross_check_error"] = None
+                c["cross_check"] = None
     failed = [k for k in ORDER if c[k] is False]
     c["success"] = not failed and c["no_geometry"]
     c["failure"] = failed[0] if failed else None
