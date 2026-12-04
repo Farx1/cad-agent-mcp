@@ -29,14 +29,16 @@ def render_png(shape: cq.Shape, path: Path) -> None:
     pts = [(v.x, v.y, v.z) for v in verts]
     plt.switch_backend("Agg")
     fig = plt.figure(figsize=(6, 6))
-    ax = fig.add_subplot(projection="3d")
-    ax.add_collection3d(Poly3DCollection([[pts[i] for i in t] for t in tris], facecolors="#9fb3c8",
-                                         linewidths=0, shade=True,
-                                         lightsource=matplotlib.colors.LightSource(azdeg=225, altdeg=45)))
-    bb = shape.BoundingBox()
-    ax.set_box_aspect((bb.xlen or 1, bb.ylen or 1, bb.zlen or 1))
-    ax.set(xlim=(bb.xmin, bb.xmax), ylim=(bb.ymin, bb.ymax), zlim=(bb.zmin, bb.zmax),
-           xlabel="x (mm)", ylabel="y (mm)", zlabel="z (mm)")
-    ax.view_init(elev=30, azim=-60)
-    fig.savefig(path, dpi=120, bbox_inches="tight")
-    plt.close(fig)
+    try:
+        ax = fig.add_subplot(projection="3d")
+        ax.add_collection3d(Poly3DCollection([[pts[i] for i in t] for t in tris], facecolors="#9fb3c8",
+                                             linewidths=0, shade=True,
+                                             lightsource=matplotlib.colors.LightSource(azdeg=225, altdeg=45)))
+        bb = shape.BoundingBox()
+        ax.set_box_aspect((bb.xlen or 1, bb.ylen or 1, bb.zlen or 1))
+        ax.set(xlim=(bb.xmin, bb.xmax), ylim=(bb.ymin, bb.ymax), zlim=(bb.zmin, bb.zmax),
+               xlabel="x (mm)", ylabel="y (mm)", zlabel="z (mm)")
+        ax.view_init(elev=30, azim=-60)
+        fig.savefig(path, dpi=120, bbox_inches="tight")
+    finally:
+        plt.close(fig)

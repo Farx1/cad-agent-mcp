@@ -1,6 +1,8 @@
 import math
 
+import matplotlib.pyplot as plt
 import pytest
+from matplotlib.figure import Figure
 
 from cadmcp import render
 from cadmcp.standards import clearance_diameter
@@ -213,3 +215,13 @@ def test_persistence_replays_feature_tree(tmp_path):
 def test_export(tmp_path, fmt):
     path = render.export(plate().bodies, fmt, tmp_path / f"p.{fmt}")
     assert path.stat().st_size > 100
+
+
+def test_render_png_closes_figure_on_failure(tmp_path, monkeypatch):
+    def failing_savefig(self, *args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Figure, "savefig", failing_savefig)
+    with pytest.raises(OSError):
+        render.export(plate().bodies, "png", tmp_path / "p.png")
+    assert plt.get_fignums() == []
