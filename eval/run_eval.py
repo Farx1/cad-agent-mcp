@@ -46,9 +46,12 @@ def main():
     ap.add_argument("--out", type=Path, default=RESULTS / "runs.jsonl")
     args = ap.parse_args()
 
-    tasks = yaml.safe_load((ROOT / "eval" / "tasks.yaml").read_text(encoding="utf-8"))
+    all_tasks = yaml.safe_load((ROOT / "eval" / "tasks.yaml").read_text(encoding="utf-8"))
+    tasks = all_tasks
     if args.tasks:
-        tasks = [t for t in tasks if t["id"] in args.tasks or t["level"] in args.tasks]
+        tasks = [t for t in all_tasks if t["id"] in args.tasks or t["level"] in args.tasks]
+        if not tasks:
+            ap.error(f"--tasks {' '.join(args.tasks)}: aucune tâche ne correspond")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     done = set()
     if args.out.exists():
@@ -56,7 +59,6 @@ def main():
                 if r["failure"] != "crash"}
     memory = Memory(args.out.parent / "memory_bank.jsonl")
     references = {t["id"]: build_reference(t["reference"]) for t in tasks}
-    all_tasks = yaml.safe_load((ROOT / "eval" / "tasks.yaml").read_text(encoding="utf-8"))
     family = {t["id"]: frozenset(u["id"] for u in all_tasks if u.get("family", u["id"]) == t.get("family", t["id"]))
               for t in all_tasks}
 
