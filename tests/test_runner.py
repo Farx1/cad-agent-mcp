@@ -109,3 +109,23 @@ def test_model_not_found_is_raised_not_retried():
 def test_undo_removes_last_recorded_call():
     res = run(scripted(reply(BOX), reply(("hole", {"x": 50, "y": 30, "diameter": 6})), reply(("undo", {})), reply()))
     assert [c["name"] for c in res.calls] == ["box"]
+
+
+def test_undo_right_after_failed_call_is_refused():
+    res = run(scripted(reply(BOX), reply(BAD), reply(("undo", {})), reply()))
+    tool = [s for s in res.spans if s["type"] == "tool"][-1]
+    assert tool["name"] == "undo" and not tool["ok"] and "undo" in tool["error"]
+    assert "main" in res.state["bodies"]
+    assert res.calls == [{"name": "box", "args": BOX[1]}]
+    assert res.stop_reason == "done"
+
+
+def test_refused_undo_counts_as_an_error():
+    res = run(scripted(reply(BOX), reply(BAD), reply(("undo", {})), reply()), retries=1)
+    assert res.stop_reason == "too_many_errors"
+
+
+def test_repeated_refused_undo_is_a_loop():
+    res = run(scripted(reply(BOX), reply(BAD), reply(("undo", {})), reply(("undo", {})), reply(("undo", {})), reply()),
+              retries=5)
+    assert res.stop_reason == "loop"

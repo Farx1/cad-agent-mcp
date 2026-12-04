@@ -88,7 +88,7 @@ flowchart LR
 | Component | What it does |
 |---|---|
 | `cadmcp/` | MCP server (stdio and streamable HTTP). 10 CAD tools plus `new_part` and `export`. Each tool returns `{"ok", "error", "state"}`, where `state` is the measured part: volume, bounding box, cylindrical faces, validity. |
-| `agent/runner.py` | Agent loop: Ollama chat with tool calling, MCP client, max steps, tool timeouts, bounded retries, loop detection. |
+| `agent/runner.py` | Agent loop: Ollama chat with tool calling, MCP client, max steps, tool timeouts, bounded retries, loop detection. The runner refuses `undo` right after a failed tool call, instead of removing the previous successful operation. |
 | `agent/memory.py` | Long-term memory: successful parts embedded with `nomic-embed-text`. The 2 nearest are injected as worked examples, and the task being solved is excluded. |
 | `agent/tracing.py` | JSON Lines traces: run id, step, LLM or tool, arguments, latency, tokens, error. |
 | `geomcheck/` | C++17 + pybind11. Reads the STL, computes signed volume, area and bbox, checks watertightness (vertex welding plus edge manifold test) and a sampled Hausdorff distance. Built with CMake (MSVC on Windows, g++ in CI). |
@@ -215,7 +215,6 @@ Ollama stays on the host for GPU access.
 ## What I would do next
 
 - Inject memory examples as real past tool-call messages instead of text, then measure again: the traces show the text format is what breaks tool calling.
-- Clarify `undo` in the tool description: the traces show the model calling `undo` after a *failed* call, which removes the previous *successful* operation.
 - Add a "spatial plan" step (the model lists coordinates before calling tools): most failures are wrong positions or un-merged bodies, not protocol errors.
 - Run the same harness on larger models (API or bigger local models) to separate model capacity from tool design.
 - Add a sketch-and-extrude tool and side holes, then tasks that need them.
