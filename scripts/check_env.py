@@ -132,7 +132,11 @@ def check_cpp():
         return
     report("cmake", True, probe.stdout.splitlines()[0])
 
-    import pybind11
+    try:
+        import pybind11
+    except ImportError:
+        report("pybind11", False, "not installed: pip install pybind11")
+        return
 
     with tempfile.TemporaryDirectory() as tmp:
         src, build = Path(tmp), Path(tmp) / "build"

@@ -39,6 +39,14 @@ def test_build_failure_without_output_reports_failure(env):
     assert check_env.results == [("cmake", True, True), ("pybind11 hello build", False, True)]
 
 
+def test_missing_pybind11_reports_failure(env, capsys):
+    fake_run(env, completed(stdout="cmake version 3.30.0\n"), completed())
+    env.setitem(sys.modules, "pybind11", None)
+    check_env.check_cpp()
+    assert check_env.results == [("cmake", True, True), ("pybind11", False, True)]
+    assert "[FAIL] pybind11: not installed: pip install pybind11" in capsys.readouterr().out
+
+
 def test_cmake_version_is_reported(env, capsys):
     fake_run(env, completed(stdout="cmake version 3.30.0\nextra\n"), completed(returncode=1))
     check_env.check_cpp()
