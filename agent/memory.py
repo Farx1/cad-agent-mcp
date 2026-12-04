@@ -16,9 +16,11 @@ def _load(path: Path) -> list[dict]:
     entries = []
     for line in path.read_text(encoding="utf-8").splitlines() if path.exists() else []:
         try:
-            entries.append(json.loads(line))
+            entry = json.loads(line)
         except json.JSONDecodeError:
             continue
+        if isinstance(entry, dict) and "task_id" in entry and "embedding" in entry:
+            entries.append(entry)
     return entries
 
 
@@ -40,6 +42,7 @@ class Memory:
         if not candidates:
             return []
         q = self.embed(request)
+        candidates = [e for e in candidates if len(e["embedding"]) == len(q)]
         hits, seen = [], set()
         for e in sorted(candidates, key=lambda e: -_cos(q, e["embedding"])):
             if e["task_id"] not in seen:
