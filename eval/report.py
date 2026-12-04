@@ -155,6 +155,8 @@ def main():
     ap.add_argument("--name", default="REPORT", help="output file stem: <name>.md and <name>_success_by_level.png")
     args = ap.parse_args()
     rows = [json.loads(line) for line in args.runs.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if not any(r["config"] in CONFIGS for r in rows):
+        raise SystemExit(f"no runs in {args.runs}")
     report = build(rows, args.runs.parent, f"results/{args.runs.name}", chart_name=f"{args.name}_success_by_level.png")
     out = args.runs.parent / f"{args.name}.md"
     out.write_text(report, encoding="utf-8")
