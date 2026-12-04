@@ -41,6 +41,7 @@ def _verify(res):
                 "cad_volume": cad_volume,
                 "relative_volume_error": abs(mesh.volume() - cad_volume) / cad_volume if cad_volume else None}
     except Exception:
+        logger.warning("geomcheck verification failed", exc_info=True)
         return None
 
 
